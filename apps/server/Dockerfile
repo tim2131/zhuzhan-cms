@@ -26,7 +26,13 @@ RUN composer dump-autoload --optimize --classmap-authoritative --no-dev
 
 # ---- 3. 執行環境
 FROM dunglas/frankenphp:1-php8.3-bookworm
+# 官方映像替 frankenphp 加了「可綁 80 埠」的檔案能力（file capability）；
+# Render 等平台以 no_new_privs 執行非 root 程式時，帶能力的執行檔會被拒絕（Operation not permitted）。
+# 我們只聽 10000 埠用不到它，複製一份不帶能力的執行檔取代原檔
 RUN install-php-extensions pdo_mysql opcache intl \
+ && cp /usr/local/bin/frankenphp /usr/local/bin/frankenphp.plain \
+ && mv -f /usr/local/bin/frankenphp.plain /usr/local/bin/frankenphp \
+ && chmod 0755 /usr/local/bin/frankenphp \
  && useradd --create-home --uid 10001 app \
  && mkdir -p /data/caddy /config/caddy \
  && chown -R app:app /data /config
