@@ -86,7 +86,7 @@ docker compose up --build        # 正式版映像本機試跑：http://localhos
 | GitHub Actions | 台灣時間 8:00–20:00 每 14 分鐘喚醒 API（`.github/workflows/keep-warm.yml`），每月約 372 小時，在 Render 750 小時的免費額度內 |
 
 1. TiDB：建立 Starter 叢集與資料庫 `zhuzhan`。
-2. Render：New → Blueprint 選這個 repo，填入 `DB_HOST`、`DB_USERNAME`、`DB_PASSWORD`、`CORS_ORIGINS`（Vercel 網址）、`EDGE_SECRET`（自己產生的隨機字串）。資料表在第一次啟動時自動建立。
+2. Render：New → Blueprint 選這個 repo，填入 `DB_HOST`、`DB_USERNAME`、`DB_PASSWORD`、`CORS_ORIGINS`（Vercel 網址）、`EDGE_SECRET` 由 Render 自動產生。資料表在第一次啟動時自動建立。
 3. Vercel：匯入 repo（Framework 選 Other），環境變數 `API_ORIGIN`（Render 網址）、`EDGE_SECRET`（和 Render 相同）。
 4. GitHub：Settings → Secrets and variables → Actions → Variables 新增 `API_URL`（Render 網址）。
 

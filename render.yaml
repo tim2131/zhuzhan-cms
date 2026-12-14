@@ -16,9 +16,9 @@ services:
       # 簽發登入憑證的密鑰（至少 32 字元，Render 自動產生）
       - key: JWT_SECRET
         generateValue: true
-      # 與 Vercel 共用的轉送密鑰：在 Vercel 設定相同的 EDGE_SECRET
+      # 與 Vercel 共用的轉送密鑰（Render 自動產生）：複製到 Vercel 專案的 EDGE_SECRET
       - key: EDGE_SECRET
-        sync: false
+        generateValue: true
       # 前端網址（Vercel），例如 https://zhuzhan.vercel.app
       - key: CORS_ORIGINS
         sync: false
