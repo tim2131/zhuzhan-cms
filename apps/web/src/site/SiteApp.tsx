@@ -8,7 +8,7 @@ import { getJson, hydrate, initMotion } from './widgets'
 import { dateFmt, dict } from './i18n'
 import './site.css'
 
-export interface SiteInfo { code: string; name: string; description: string; lang: string; isMain: boolean; base: string; theme: ThemeSettings; backToTop: boolean; noindex: boolean; shareImage: string | null; header: { html: string; css: string }; footer: { html: string; css: string }; disabledComponents: string[] }
+export interface SiteInfo { code: string; name: string; description: string; lang: string; isMain: boolean; base: string; theme: ThemeSettings; backToTop: boolean; noindex: boolean; shareImage: string | null; logo: { src: string; alt: string } | null; favicon: { src: string; mime: string } | null; header: { html: string; css: string }; footer: { html: string; css: string }; disabledComponents: string[] }
 
 /** 把一段（已淨化的）HTML 放進頁面，接上動態元件、動畫，並讓站內連結不整頁重新載入 */
 export function Html({ html, css, site, motion = true, className, views }: { html: string; css?: string; site: SiteInfo; motion?: boolean; className?: string; views?: number }) {
@@ -59,6 +59,9 @@ function ThemeStyles({ site }: { site: SiteInfo }) {
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (site.noindex) { if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.appendChild(robots) } robots.content = 'noindex' } else robots?.remove()
   }, [site])
+  // 網站圖示（favicon）：用這個站台在「網站設定」選的圖，沒設定就用預設圖示；離開網站（例如回後台）時還原
+  useEffect(() => setFavicon(site.favicon), [site.favicon])
+  useEffect(() => () => setFavicon(null), [])
   return <>{href && <link rel="stylesheet" href={href} />}<style>{themeVars(site.theme)}</style></>
 }
 
@@ -80,6 +83,18 @@ export function Shell({ site, children, banner }: { site: SiteInfo; children: Re
       {top && <button type="button" className="zz-totop" aria-label={dict(site.lang).toTop} onClick={() => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); document.getElementById('zz-main')?.focus() }} />}
     </div>
   )
+}
+
+const DEFAULT_ICON = { src: '/favicon.svg', mime: 'image/svg+xml' }
+function setFavicon(icon: SiteInfo['favicon']) {
+  const i = icon ?? DEFAULT_ICON
+  for (const rel of ['icon', 'apple-touch-icon']) {
+    document.querySelectorAll(`link[rel="${rel}"]`).forEach((l, n) => { if (n) l.remove() })
+    let l = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`)
+    if (!l) { l = document.createElement('link'); l.rel = rel; document.head.appendChild(l) }
+    l.href = i.src
+    if (rel === 'icon') l.type = i.mime
+  }
 }
 
 function setMeta(title: string, site: SiteInfo, desc?: string) {

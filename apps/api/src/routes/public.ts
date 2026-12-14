@@ -25,15 +25,25 @@ const homeOf = (s: SiteRow) => s.settings.web.homePageId
 const LIVE_SQL = `deleted_at IS NULL AND visibility IN ('publish','password') AND (published_at IS NULL OR published_at <= ?) AND (show_from IS NULL OR show_from <= ?) AND (show_to IS NULL OR show_to >= ?)`
 const liveParams = () => [new Date(), taipeiToday(), taipeiToday()]
 
+/** 網站設定裡的圖片（Logo、網站圖示、分享圖片）：只接受這個站台自己的圖片 */
+async function siteImage(s: { id: number; settings: { web: Record<string, unknown> } }, key: 'logo' | 'favicon' | 'shareImage') {
+  const id = s.settings.web[key]
+  if (!id) return null
+  const [m] = await q(pool, "SELECT id, src, alt, mime FROM media WHERE id = ? AND site_id = ? AND mime LIKE 'image/%'", [id, s.id])
+  return m ?? null
+}
+
 /** 網站外框：名稱、樣式、頁首頁尾、停用的元件 */
 publicRouter.get('/pub/:site/site', async (req, res) => {
   const s = await siteOf(req)
   const parts = await q(pool, "SELECT type, body FROM templates WHERE site_id = ? AND type IN ('header','footer') AND status = 'active' ORDER BY id", [s.id])
   const off = s.isMain ? [] : (await q(pool, 'SELECT component FROM site_components WHERE site_id = ? AND (enabled = 0 OR render = 0)', [s.id])).map((r) => r.component)
-  const [share] = s.settings.web.shareImage ? await q(pool, 'SELECT id, src FROM media WHERE id = ?', [s.settings.web.shareImage]) : []
+  const share = await siteImage(s, 'shareImage'), logo = await siteImage(s, 'logo'), icon = await siteImage(s, 'favicon')
   res.json({
     code: s.code, name: s.settings.web.siteName || s.name, description: s.settings.web.description, lang: s.settings.web.lang, isMain: s.isMain, base: base(s),
     theme: s.settings.theme, backToTop: s.settings.web.backToTop, noindex: s.settings.web.noindex, shareImage: share ? mediaSrc(share) : null,
+    logo: logo ? { src: mediaSrc(logo), alt: logo.alt || s.settings.web.siteName || s.name } : null,
+    favicon: icon ? { src: mediaSrc(icon), mime: icon.mime } : null,
     header: json<Body>(parts.find((p) => p.type === 'header')?.body, { html: '', css: '' }),
     footer: json<Body>(parts.find((p) => p.type === 'footer')?.body, { html: '', css: '' }),
     disabledComponents: off,
@@ -134,7 +144,9 @@ publicRouter.get('/pub/:site/nav/:id', async (req, res) => {
   const refIds = items.filter((i) => i.ref_id && (i.type === 'page' || i.type === 'post')).map((i) => i.ref_id)
   const refs = refIds.length ? await q(pool, 'SELECT * FROM contents WHERE id IN (?) AND site_id = ?', [refIds, s.id]) : []
   const cats = await q(pool, "SELECT id, slug FROM terms WHERE site_id = ? AND taxonomy = 'post_category'", [s.id])
-  const [logo] = n.brand_mode === 'image' && n.brand_media_id ? await q(pool, 'SELECT id, src, alt FROM media WHERE id = ?', [n.brand_media_id]) : []
+  // 圖片標誌：導覽列自己選的圖片優先；沒選就用「網站設定」裡的網站 Logo
+  const [own] = n.brand_mode === 'image' && n.brand_media_id ? await q(pool, 'SELECT id, src, alt FROM media WHERE id = ? AND site_id = ?', [n.brand_media_id, s.id]) : []
+  const logo = own ?? (n.brand_mode === 'image' ? await siteImage(s, 'logo') : null)
   type Node = { title: string; href: string | null; children: Node[] }
   const build = (parent: unknown): Node[] => items.filter((i) => (i.parent_id ?? null) === parent).flatMap((i): Node[] => {
     const children = build(i.id)

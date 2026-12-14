@@ -51,7 +51,10 @@ async function usage(req: Request, ids: number[]) {
     const rows = await q(pool, `SELECT title, kind FROM contents WHERE site_id = ? AND deleted_at IS NULL AND (featured_media_id = ? OR body LIKE ? OR body LIKE ?) LIMIT 20`, [req.site!.id, mid, needle, srcNeedle])
     const feeds = await q(pool, 'SELECT f.title FROM feed_items i JOIN feeds f ON f.id = i.feed_id WHERE f.site_id = ? AND i.media_id = ?', [req.site!.id, mid])
     const tpl = await q(pool, 'SELECT name FROM templates WHERE site_id = ? AND (body LIKE ? OR body LIKE ?)', [req.site!.id, needle, srcNeedle])
-    out[mid] = [...rows.map((r) => `${r.kind === 'page' ? '頁面' : '文章'}「${r.title}」`), ...feeds.map((f) => `橫幅「${f.title}」`), ...tpl.map((t) => `版面／模板「${t.name}」`)]
+    const navs = await q(pool, 'SELECT title FROM navbars WHERE site_id = ? AND brand_media_id = ?', [req.site!.id, mid])
+    const web = req.site!.settings.web as unknown as Record<string, unknown>
+    const set = Object.entries({ logo: '網站 Logo', favicon: '網站圖示', shareImage: '分享圖片' }).filter(([k]) => Number(web[k] ?? 0) === mid).map(([, n]) => n)
+    out[mid] = [...set.map((n) => `網站設定「${n}」`), ...rows.map((r) => `${r.kind === 'page' ? '頁面' : '文章'}「${r.title}」`), ...feeds.map((f) => `橫幅「${f.title}」`), ...navs.map((n) => `導覽列「${n.title}」`), ...tpl.map((t) => `版面／模板「${t.name}」`)]
   }
   return out
 }

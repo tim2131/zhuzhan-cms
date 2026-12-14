@@ -72,7 +72,10 @@ class MediaController extends Controller
             $rows = Db::q('SELECT title, kind FROM contents WHERE site_id = ? AND deleted_at IS NULL AND (featured_media_id = ? OR CAST(body AS CHAR) LIKE ? OR CAST(body AS CHAR) LIKE ?) LIMIT 20', [$sid, $mid, $needle, $srcNeedle]);
             $feeds = Db::q('SELECT f.title FROM feed_items i JOIN feeds f ON f.id = i.feed_id WHERE f.site_id = ? AND i.media_id = ?', [$sid, $mid]);
             $tpl = Db::q('SELECT name FROM templates WHERE site_id = ? AND (CAST(body AS CHAR) LIKE ? OR CAST(body AS CHAR) LIKE ?)', [$sid, $needle, $srcNeedle]);
-            $out[$mid] = [...array_map(fn ($x) => ($x['kind'] === 'page' ? '頁面' : '文章') . "「{$x['title']}」", $rows), ...array_map(fn ($x) => "橫幅「{$x['title']}」", $feeds), ...array_map(fn ($x) => "版面／模板「{$x['name']}」", $tpl)];
+            $navs = Db::q('SELECT title FROM navbars WHERE site_id = ? AND brand_media_id = ?', [$sid, $mid]);
+            $web = $this->ctx->site['settings']['web'] ?? [];
+            $set = array_values(array_filter(['logo' => '網站 Logo', 'favicon' => '網站圖示', 'shareImage' => '分享圖片'], fn ($k) => (int) ($web[$k] ?? 0) === $mid, ARRAY_FILTER_USE_KEY));
+            $out[$mid] = [...array_map(fn ($x) => "網站設定「{$x}」", $set), ...array_map(fn ($x) => ($x['kind'] === 'page' ? '頁面' : '文章') . "「{$x['title']}」", $rows), ...array_map(fn ($x) => "橫幅「{$x['title']}」", $feeds), ...array_map(fn ($x) => "導覽列「{$x['title']}」", $navs), ...array_map(fn ($x) => "版面／模板「{$x['name']}」", $tpl)];
         }
         return $out;
     }

@@ -141,7 +141,7 @@ export const USER_SETTING_LIMITS = {
 } as const
 
 export const DEFAULT_WEB_SETTINGS = {
-  favicon: null as number | null, homePageId: null as number | null, lang: 'zh-TW', panelLang: '', backToTop: false,
+  favicon: null as number | null, logo: null as number | null, homePageId: null as number | null, lang: 'zh-TW', panelLang: '', backToTop: false,
   siteName: '', description: '', shareImage: null as number | null, googleVerify: '', noindex: false,
   revisions: { post: 20, page: 20 }, cache: { page: 30, post: 30 }, alertEmail: '',
   ai: { enabled: false },

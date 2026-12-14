@@ -12,6 +12,7 @@ import { audit } from '../../services/audit'
 import { LIST_SELECT, listItem, statusOf } from '../../services/content'
 import { saveSettings } from '../../services/site'
 import { iso, like, paging, str, taipeiToday } from '../../services/util'
+import { mediaSrc } from './media'
 
 export const systemRouter = Router()
 const ACTION_LABEL = { auth: '登入登出', io: '匯入匯出', restore: '還原', delete: '刪除', create: '新增', update: '修改', other: '其他' } as const
@@ -51,7 +52,14 @@ systemRouter.get('/logs-export', need('log.export'), async (req, res) => {
 systemRouter.get('/settings/web', need('setting.web'), async (req, res) => {
   const pages = await q(pool, "SELECT id, title FROM contents WHERE site_id = ? AND kind = 'page' AND visibility = 'publish' AND deleted_at IS NULL ORDER BY title", [req.site!.id])
   const [site] = await q(pool, 'SELECT name, description, lang FROM sites WHERE id = ?', [req.site!.id])
-  res.json({ settings: req.site!.settings.web, site, homeOptions: pages })
+  // Logo、網站圖示、分享圖片的預覽網址（圖片被刪除時回 null）
+  const images: Record<string, string | null> = {}
+  for (const k of ['logo', 'favicon', 'shareImage'] as const) {
+    const id = (req.site!.settings.web as unknown as Record<string, unknown>)[k]
+    const [m] = id ? await q(pool, "SELECT id, src FROM media WHERE id = ? AND site_id = ? AND mime LIKE 'image/%'", [id, req.site!.id]) : []
+    images[k] = m ? mediaSrc(m) : null
+  }
+  res.json({ settings: req.site!.settings.web, images, site, homeOptions: pages })
 })
 
 const webSchema = z.object({
@@ -59,6 +67,7 @@ const webSchema = z.object({
   description: z.string().trim().max(300).default(''),
   homePageId: z.number().int().positive({ error: '請選擇首頁' }),
   favicon: z.number().int().positive().nullable(), shareImage: z.number().int().positive().nullable(),
+  logo: z.number().int().positive().nullable().optional(), // 舊版前端不會送，沒送就保留原設定
   lang: z.enum(['zh-TW', 'en']), backToTop: z.boolean(), noindex: z.boolean(),
   googleVerify: z.string().trim().max(100).regex(/^[A-Za-z0-9_-]*$/, '驗證碼只能包含英數字、底線與連字號').default(''),
   revisions: z.object({ page: z.number().int().min(1).max(50), post: z.number().int().min(1).max(50) }),
@@ -69,6 +78,13 @@ systemRouter.put('/settings/web', need('setting.web'), async (req, res) => {
   const v = body(req, webSchema)
   const [home] = await q(pool, "SELECT id FROM contents WHERE id = ? AND site_id = ? AND kind = 'page' AND visibility = 'publish' AND deleted_at IS NULL", [v.homePageId, req.site!.id])
   if (!home) throw badRequest('首頁只能選擇已發布的頁面', { homePageId: '請選擇已發布的頁面' })
+  // 網站圖示、分享圖片、Logo 必須是這個站台的圖片
+  for (const k of ['favicon', 'shareImage', 'logo'] as const) {
+    if (!v[k]) continue
+    const [m] = await q(pool, "SELECT id FROM media WHERE id = ? AND site_id = ? AND mime LIKE 'image/%'", [v[k], req.site!.id])
+    if (!m) throw badRequest('圖片已被刪除，請重新選擇', { [k]: '圖片不存在' })
+  }
+  if (v.logo === undefined) delete (v as Partial<typeof v>).logo
   const next: WebSettings = { ...req.site!.settings.web, ...v, siteName: plain(v.siteName), description: plain(v.description) }
   await saveSettings(pool, req.site!.id, 'web', next)
   await exec(pool, 'UPDATE sites SET name = ?, description = ?, lang = ? WHERE id = ?', [next.siteName, next.description, v.lang, req.site!.id])

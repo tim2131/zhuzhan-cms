@@ -738,6 +738,7 @@
  },
  "defaultWebSettings": {
   "favicon": null,
+  "logo": null,
   "homePageId": null,
   "lang": "zh-TW",
   "panelLang": "",

@@ -1,6 +1,6 @@
-// 網站設定：名稱、首頁、語言、SEO、分享圖、修訂保留份數、快取
-import { useEffect, useState } from 'react'
-import { ImagePlus, RefreshCw } from 'lucide-react'
+// 網站設定：名稱、首頁、語言、品牌識別（Logo、網站圖示）、SEO、分享圖、修訂保留份數、快取
+import { useEffect, useState, type ReactNode } from 'react'
+import { ImagePlus, RefreshCw, X } from 'lucide-react'
 import type { WebSettings as WS } from '@zz/shared'
 import { api } from '../../lib/api'
 import { useErrors, useLoad, useUnsavedGuard } from '../../lib/hooks'
@@ -14,19 +14,21 @@ export default function WebSettings() {
   useCrumbs([{ label: '網站設定' }])
   const { me, can, refresh } = useSession()
   const ui = useUI()
-  const { data } = useLoad(() => api.get<{ settings: WS; homeOptions: { id: number; title: string }[] }>('/panel/settings/web'), [])
+  const { data } = useLoad(() => api.get<{ settings: WS; images: Record<ImgKey, string | null>; homeOptions: { id: number; title: string }[] }>('/panel/settings/web'), [])
   const [s, setS] = useState<WS | null>(null)
-  const [img, setImg] = useState<{ share?: string; favicon?: string }>({})
-  const [pick, setPick] = useState<'share' | 'favicon' | null>(null)
+  const [img, setImg] = useState<Partial<Record<ImgKey, string | null>>>({})
+  const [pick, setPick] = useState<ImgKey | null>(null)
   const [dirty, setDirty] = useState(false)
   const { errors, take, clear } = useErrors()
   useUnsavedGuard(dirty)
-  useEffect(() => { if (data) setS(data.settings) }, [data])
+  useEffect(() => { if (data) { setS(data.settings); setImg(data.images ?? {}) } }, [data])
+  // 從導覽列「網站設定」連結過來（#brand）時，捲到品牌識別區
+  useEffect(() => { if (s && location.hash === '#brand') document.getElementById('brand')?.scrollIntoView({ block: 'start' }) }, [!!s]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!s || !data) return null
   const set = (p: Partial<WS>) => { setS({ ...s, ...p }); setDirty(true) }
   const save = async () => {
     clear()
-    try { const r = await api.put<{ message: string }>('/panel/settings/web', { siteName: s.siteName, description: s.description, homePageId: s.homePageId, favicon: s.favicon, shareImage: s.shareImage, lang: s.lang, backToTop: s.backToTop, noindex: s.noindex, googleVerify: s.googleVerify, revisions: s.revisions, cache: s.cache, alertEmail: s.alertEmail }); ui.ok(r.message); setDirty(false); await refresh() }
+    try { const r = await api.put<{ message: string }>('/panel/settings/web', { siteName: s.siteName, description: s.description, homePageId: s.homePageId, favicon: s.favicon, logo: s.logo ?? null, shareImage: s.shareImage, lang: s.lang, backToTop: s.backToTop, noindex: s.noindex, googleVerify: s.googleVerify, revisions: s.revisions, cache: s.cache, alertEmail: s.alertEmail }); ui.ok(r.message); setDirty(false); await refresh() }
     catch (e) { take(e); ui.fail(e) }
   }
   const clearCache = async (scope: 'site' | 'all') => {
@@ -46,9 +48,14 @@ export default function WebSettings() {
             <Field label="網站語言" htmlFor="ws-l"><select id="ws-l" className="select" value={s.lang} onChange={(e) => set({ lang: e.target.value })}><option value="zh-TW">繁體中文</option><option value="en">English</option></select></Field>
             <Switch checked={s.backToTop} onChange={(v) => set({ backToTop: v })} label="顯示「回到頁首」按鈕" />
           </div></section>
-          <section className="card"><div className="card-h"><h2>圖示與分享</h2></div><div className="card-b grid-2">
-            <Field label="分享圖片" help="分享到 LINE、Facebook 時顯示，建議 1200×630。"><button type="button" className="media-tile" onClick={() => setPick('share')} aria-label="選擇分享圖片"><div className="thumb">{img.share ? <img src={img.share} alt="" /> : s.shareImage ? <span className="muted">已設定（#{s.shareImage}）</span> : <ImagePlus />}</div></button></Field>
-            <Field label="網站圖示（favicon）" help="正方形 PNG。"><button type="button" className="media-tile" onClick={() => setPick('favicon')} aria-label="選擇網站圖示"><div className="thumb">{img.favicon ? <img src={img.favicon} alt="" /> : s.favicon ? <span className="muted">已設定</span> : <ImagePlus />}</div></button></Field>
+          <section className="card" id="brand"><div className="card-h"><h2>品牌識別</h2></div><div className="card-b stack">
+            <ImageSlot label="網站 Logo" help="導覽列的品牌標誌設為「圖片」時顯示（導覽列可另選圖片）。建議透明背景的 PNG，高度 80px 以上。" src={img.logo} set={!!s.logo} wide onPick={() => setPick('logo')} onClear={() => { set({ logo: null }); setImg({ ...img, logo: null }) }} />
+            <ImageSlot label="網站圖示（favicon）" help="顯示在瀏覽器分頁、書籤與手機主畫面。正方形 PNG，建議 512×512。" src={img.favicon} set={!!s.favicon} onPick={() => setPick('favicon')} onClear={() => { set({ favicon: null }); setImg({ ...img, favicon: null }) }}>
+              <div className="tab-preview" aria-hidden><span className="tab-ico">{img.favicon ? <img src={img.favicon} alt="" /> : <img src="/favicon.svg" alt="" />}</span><span className="tab-t">{s.siteName || me!.site.name}</span><X /></div>
+            </ImageSlot>
+          </div></section>
+          <section className="card"><div className="card-h"><h2>分享</h2></div><div className="card-b">
+            <ImageSlot label="分享圖片" help="分享到 LINE、Facebook 時顯示，建議 1200×630。" src={img.shareImage} set={!!s.shareImage} wide onPick={() => setPick('shareImage')} onClear={() => { set({ shareImage: null }); setImg({ ...img, shareImage: null }) }} />
           </div></section>
         </div>
         <div className="stack">
@@ -73,7 +80,29 @@ export default function WebSettings() {
           </div></section>
         </div>
       </div>
-      {pick && <MediaPicker onClose={() => setPick(null)} onPick={(m: Media) => { if (pick === 'share') { set({ shareImage: m.id }); setImg({ ...img, share: m.src }) } else { set({ favicon: m.id }); setImg({ ...img, favicon: m.src }) } }} />}
+      {pick && <MediaPicker onClose={() => setPick(null)} onPick={(m: Media) => { if (!m.mime.startsWith('image/')) { ui.fail(new Error('請選擇圖片檔')); return } set({ [pick]: m.id } as Partial<WS>); setImg({ ...img, [pick]: m.src }) }} />}
     </>
+  )
+}
+
+type ImgKey = 'logo' | 'favicon' | 'shareImage'
+
+/** 一張設定用圖片：預覽、更換、移除 */
+function ImageSlot({ label, help, src, set, wide, onPick, onClear, children }: { label: string; help: string; src?: string | null; set: boolean; wide?: boolean; onPick: () => void; onClear: () => void; children?: ReactNode }) {
+  return (
+    <Field label={label} help={help}>
+      <div className={`img-slot${wide ? ' is-wide' : ''}`}>
+        <button type="button" className="media-tile" onClick={onPick} aria-label={`${set ? '更換' : '選擇'}${label}`}>
+          <div className="thumb">{src ? <img src={src} alt="" /> : set ? <span className="muted">圖片已被刪除，請重新選擇</span> : <ImagePlus />}</div>
+        </button>
+        <div className="img-slot-side">
+          {children}
+          <div className="row wrap">
+            <Button size="sm" onClick={onPick}>{set ? '更換圖片' : '選擇圖片'}</Button>
+            {set && <Button size="sm" variant="ghost" onClick={onClear}>移除</Button>}
+          </div>
+        </div>
+      </div>
+    </Field>
   )
 }

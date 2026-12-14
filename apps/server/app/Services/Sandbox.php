@@ -173,7 +173,7 @@ final class Sandbox
         foreach ($s['sites'] as $r) {
             $set = J::arr($r['settings']);
             if (!empty($set['web']['homePageId'])) $set['web']['homePageId'] = $m('contents', $set['web']['homePageId']);
-            foreach (['shareImage', 'favicon'] as $k) if (!empty($set['web'][$k])) $set['web'][$k] = $m('media', $set['web'][$k]);
+            foreach (['shareImage', 'favicon', 'logo'] as $k) if (!empty($set['web'][$k])) $set['web'][$k] = $m('media', $set['web'][$k]);
             Db::exec('UPDATE sites SET settings = ? WHERE id = ?', [J::enc($set), $map['sites'][$r['id']]]);
         }
     }

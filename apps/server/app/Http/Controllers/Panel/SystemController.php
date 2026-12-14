@@ -64,7 +64,14 @@ class SystemController extends Controller
         $sid = $this->ctx->siteId();
         $pages = Db::q("SELECT id, title FROM contents WHERE site_id = ? AND kind = 'page' AND visibility = 'publish' AND deleted_at IS NULL ORDER BY title", [$sid]);
         $site = Db::one('SELECT name, description, lang FROM sites WHERE id = ?', [$sid]);
-        return ['settings' => $this->ctx->site['settings']['web'], 'site' => $site, 'homeOptions' => array_map(fn ($x) => ['id' => (int) $x['id'], 'title' => $x['title']], $pages)];
+        // Logo、網站圖示、分享圖片的預覽網址（圖片被刪除時回 null，前端會顯示「請重新選擇」）
+        $web = $this->ctx->site['settings']['web'];
+        $images = [];
+        foreach (['logo', 'favicon', 'shareImage'] as $k) {
+            $m = !empty($web[$k]) ? Db::one("SELECT id, src FROM media WHERE id = ? AND site_id = ? AND mime LIKE 'image/%'", [$web[$k], $sid]) : null;
+            $images[$k] = $m ? MediaController::src($m) : null;
+        }
+        return ['settings' => $web, 'images' => $images, 'site' => $site, 'homeOptions' => array_map(fn ($x) => ['id' => (int) $x['id'], 'title' => $x['title']], $pages)];
     }
 
     public function saveWeb()
@@ -76,6 +83,8 @@ class SystemController extends Controller
         $o['description'] = $v->text('description', 300, '網站說明', false, null, '');
         $o['homePageId'] = $v->id('homePageId', true, '請選擇首頁');
         foreach (['favicon', 'shareImage'] as $k) { if (!$v->present($k)) $v->fail($k, '格式不正確'); $o[$k] = $v->id($k); }
+        // 網站 Logo：舊版前端不會送這個欄位，沒送就保留原本的設定
+        if ($v->present('logo')) $o['logo'] = $v->id('logo');
         $o['lang'] = $v->enum('lang', ['zh-TW', 'en'], true);
         foreach (['backToTop', 'noindex'] as $k) { $o[$k] = $v->bool($k); if ($o[$k] === null) $v->fail($k, '格式不正確'); }
         $o['googleVerify'] = $v->text('googleVerify', 100, '驗證碼', false, null, '');
@@ -94,7 +103,7 @@ class SystemController extends Controller
         $sid = $this->ctx->siteId();
         if (!Db::one("SELECT id FROM contents WHERE id = ? AND site_id = ? AND kind = 'page' AND visibility = 'publish' AND deleted_at IS NULL", [$o['homePageId'], $sid])) throw ApiError::bad('首頁只能選擇已發布的頁面', ['homePageId' => '請選擇已發布的頁面']);
         // 網站圖示與分享圖片必須是這個站台的媒體
-        foreach (['favicon', 'shareImage'] as $k) if ($o[$k] && !Db::one("SELECT id FROM media WHERE id = ? AND site_id = ? AND mime LIKE 'image/%'", [$o[$k], $sid])) throw ApiError::bad('圖片已被刪除，請重新選擇', [$k => '圖片不存在']);
+        foreach (['favicon', 'shareImage', 'logo'] as $k) if (!empty($o[$k]) && !Db::one("SELECT id FROM media WHERE id = ? AND site_id = ? AND mime LIKE 'image/%'", [$o[$k], $sid])) throw ApiError::bad('圖片已被刪除，請重新選擇', [$k => '圖片不存在']);
         $next = array_merge($this->ctx->site['settings']['web'], $o, ['siteName' => Sanitizer::plain($o['siteName']), 'description' => Sanitizer::plain($o['description'])]);
         Site::saveSettings($sid, 'web', $next);
         Db::exec('UPDATE sites SET name = ?, description = ?, lang = ? WHERE id = ?', [mb_substr($next['siteName'], 0, 80), mb_substr($next['description'], 0, 300), $o['lang'], $sid]);

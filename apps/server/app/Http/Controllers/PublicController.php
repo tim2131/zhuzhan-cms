@@ -26,19 +26,30 @@ class PublicController extends Controller
     private static function base(array $s): string { return $s['isMain'] ? '' : "/t/{$s['code']}"; }
     private static function home(array $s): ?int { $h = $s['settings']['web']['homePageId'] ?? null; return $h === null ? null : (int) $h; }
 
+    /** 網站設定裡的圖片（Logo、網站圖示、分享圖片）：只接受這個站台自己的圖片 */
+    private static function siteImage(array $s, string $key): ?array
+    {
+        $id = $s['settings']['web'][$key] ?? null;
+        return $id ? Db::one("SELECT id, src, alt, mime FROM media WHERE id = ? AND site_id = ? AND mime LIKE 'image/%'", [$id, $s['id']]) : null;
+    }
+
     /** 網站外框：名稱、樣式、頁首頁尾、停用的元件 */
     public function site(string $site)
     {
         $s = $this->siteOf($site);
         $parts = Db::q("SELECT type, body FROM templates WHERE site_id = ? AND type IN ('header','footer') AND status = 'active' ORDER BY id", [$s['id']]);
         $off = $s['isMain'] ? [] : array_column(Db::q('SELECT component FROM site_components WHERE site_id = ? AND (enabled = 0 OR render = 0)', [$s['id']]), 'component');
-        $shareId = $s['settings']['web']['shareImage'] ?? null;
-        $share = $shareId ? Db::one('SELECT id, src FROM media WHERE id = ? AND site_id = ?', [$shareId, $s['id']]) : null;
+        $share = self::siteImage($s, 'shareImage');
+        $logo = self::siteImage($s, 'logo');
+        $icon = self::siteImage($s, 'favicon');
         $part = function (string $type) use ($parts) { foreach ($parts as $p) if ($p['type'] === $type) return J::arr($p['body'], ['html' => '', 'css' => '']); return ['html' => '', 'css' => '']; };
         $w = $s['settings']['web'];
         return [
             'code' => $s['code'], 'name' => $w['siteName'] ?: $s['name'], 'description' => $w['description'], 'lang' => $w['lang'], 'isMain' => $s['isMain'], 'base' => self::base($s),
             'theme' => $s['settings']['theme'], 'backToTop' => $w['backToTop'], 'noindex' => $w['noindex'], 'shareImage' => $share ? MediaController::src($share) : null,
+            // 網站 Logo 與網站圖示（favicon）：每個站台各自設定，沒設定時前端用預設圖示
+            'logo' => $logo ? ['src' => MediaController::src($logo), 'alt' => $logo['alt'] ?: ($w['siteName'] ?: $s['name'])] : null,
+            'favicon' => $icon ? ['src' => MediaController::src($icon), 'mime' => $icon['mime']] : null,
             'header' => $part('header'), 'footer' => $part('footer'), 'disabledComponents' => $off,
         ];
     }
@@ -161,7 +172,12 @@ class PublicController extends Controller
         if ($refIds) foreach (Db::q('SELECT * FROM contents WHERE id IN (' . Db::in($refIds) . ') AND site_id = ?', [...$refIds, $s['id']]) as $c) $refs[(int) $c['id']] = $c;
         $cats = [];
         foreach (Db::q("SELECT id, slug FROM terms WHERE site_id = ? AND taxonomy = 'post_category'", [$s['id']]) as $c) $cats[(int) $c['id']] = $c;
-        $logo = $n['brand_mode'] === 'image' && $n['brand_media_id'] ? Db::one('SELECT id, src, alt FROM media WHERE id = ? AND site_id = ?', [$n['brand_media_id'], $s['id']]) : null;
+        // 圖片標誌：導覽列自己選的圖片優先；沒選就用「網站設定」裡的網站 Logo
+        $logo = null;
+        if ($n['brand_mode'] === 'image') {
+            $logo = $n['brand_media_id'] ? Db::one('SELECT id, src, alt FROM media WHERE id = ? AND site_id = ?', [$n['brand_media_id'], $s['id']]) : null;
+            $logo ??= self::siteImage($s, 'logo');
+        }
         $home = self::home($s);
         $build = function ($parent) use (&$build, $items, $refs, $cats, $s, $home): array {
             $out = [];

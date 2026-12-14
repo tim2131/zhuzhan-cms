@@ -135,9 +135,9 @@ export default function NavbarEdit() {
           <div className="card-b stack">
             <Field label="名稱" htmlFor="nv-t" error={errors.title}><input id="nv-t" className="input" value={meta.title} onChange={(e) => { setMeta({ ...meta, title: e.target.value }); setDirty(true) }} {...invalid(errors, 'title')} /></Field>
             <Field label="狀態"><Seg label="狀態" value={meta.status} onChange={(v) => { setMeta({ ...meta, status: v }); setDirty(true) }} options={[{ value: 'active', label: '啟用' }, { value: 'disabled', label: '停用' }]} /></Field>
-            <Field label="左邊的品牌標誌"><Seg label="品牌標誌" value={meta.brandMode} onChange={(v) => { setMeta({ ...meta, brandMode: v }); setDirty(true) }} options={[{ value: 'text', label: '文字' }, { value: 'image', label: '圖片' }, { value: 'none', label: '不顯示' }]} /></Field>
+            <Field label="左邊的品牌標誌"><Seg label="品牌標誌" value={meta.brandMode} onChange={(v) => { setMeta({ ...meta, brandMode: v }); setDirty(true) }} options={[{ value: 'text', label: '文字' }, { value: 'image', label: '圖片／Logo' }, { value: 'none', label: '不顯示' }]} /></Field>
             {meta.brandMode === 'text' && <Field label="品牌文字" htmlFor="nv-b"><input id="nv-b" className="input" value={meta.brandText} onChange={(e) => { setMeta({ ...meta, brandText: e.target.value }); setDirty(true) }} maxLength={60} /></Field>}
-            {meta.brandMode === 'image' && <Field label="標誌圖片" help="建議高度 80px 以上的 PNG。替代文字請填單位名稱。"><Button onClick={() => setPicker(true)}>{brandSrc || meta.brandMediaId ? '更換圖片' : '選擇圖片'}</Button>{brandSrc && <img src={brandSrc} alt="" style={{ maxHeight: 48 }} />}</Field>}
+            {meta.brandMode === 'image' && <Field label="標誌圖片" help={meta.brandMediaId ? '這個導覽列使用自己選的圖片。建議高度 80px 以上的 PNG，替代文字請填單位名稱。' : <>目前使用<Link to="/panel/settings#brand">網站設定</Link>裡的網站 Logo；也可以替這個導覽列另選圖片。</>}><div className="row wrap"><Button onClick={() => setPicker(true)}>{meta.brandMediaId ? '更換圖片' : '另選圖片'}</Button>{meta.brandMediaId && <Button variant="ghost" onClick={() => { setMeta({ ...meta, brandMediaId: null }); setBrandSrc(null); setDirty(true) }}>改用網站 Logo</Button>}{brandSrc && <img src={brandSrc} alt="" style={{ maxHeight: 48 }} />}</div></Field>}
           </div>
         </section>
       </div>
