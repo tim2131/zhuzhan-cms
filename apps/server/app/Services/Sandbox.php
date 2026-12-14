@@ -1,0 +1,180 @@
+<?php
+namespace App\Services;
+
+use App\Support\ApiError;
+use App\Support\Db;
+use App\Support\J;
+
+/**
+ * 訪客沙盒：每位訪客第一次進站時，從示範資料快照（database/demo/snapshot.json）複製一份完整的網站，
+ * 所有 ID 重新對應、日期以「現在」重新換算；閒置超過期限自動清除。
+ * 快照由 TypeScript 的示範資料產生（apps/api/scripts-export.ts），兩邊永遠一致。
+ */
+final class Sandbox
+{
+    private static ?array $snap = null;
+    private static int $now = 0;
+
+    public static function ttl(): int { return (int) round(config('zz.sandbox_ttl_hours') * 3600); }
+
+    public static function find(string $id): ?array
+    {
+        $r = Db::one('SELECT id, last_seen_at FROM sandboxes WHERE id = ?', [$id]);
+        if (!$r) return null;
+        $last = J::ts($r['last_seen_at']);
+        if (time() - $last > self::ttl()) return null;
+        return ['id' => $r['id'], 'lastSeen' => $last];
+    }
+
+    public static function touch(string $id): void
+    {
+        Db::exec('UPDATE sandboxes SET last_seen_at = ? WHERE id = ?', [J::now(), $id]);
+    }
+
+    public static function create(string $ip): array
+    {
+        // 順便清理過期的沙盒（約每 20 次建立清一次），沒有排程器的免費主機也不會越堆越多
+        if (random_int(1, 20) === 1) self::purge();
+        $max = (int) config('zz.max_sandboxes');
+        if ((int) Db::val('SELECT COUNT(*) FROM sandboxes') >= $max) {
+            self::purge();
+            if ((int) Db::val('SELECT COUNT(*) FROM sandboxes') >= $max) throw new ApiError(503, '目前示範人數較多，請稍後再試', 'BUSY');
+        }
+        $id = rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
+        // 只存雜湊後的 IP（A.8.11 資料遮罩）
+        $ipHash = substr(hash('sha256', $ip . config('zz.jwt_secret')), 0, 16);
+        Db::tx(function () use ($id, $ipHash) {
+            Db::exec('INSERT INTO sandboxes (id, ip_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?)', [$id, $ipHash, J::now(), J::now()]);
+            self::seed($id);
+        });
+        Db::exec("INSERT INTO counters (k, n) VALUES ('visits', 1) ON DUPLICATE KEY UPDATE n = n + 1");
+        return ['id' => $id, 'lastSeen' => time()];
+    }
+
+    /** 重設示範資料：刪掉站台（其餘資料表依外鍵連帶刪除）與修訂版本，再重新複製 */
+    public static function reset(string $id): void
+    {
+        Db::tx(function () use ($id) {
+            Db::exec('DELETE FROM revisions WHERE sandbox_id = ?', [$id]);
+            Db::exec('DELETE FROM sites WHERE sandbox_id = ?', [$id]);
+            self::seed($id);
+        });
+    }
+
+    public static function purge(): int
+    {
+        return Db::exec('DELETE FROM sandboxes WHERE last_seen_at < ?', [J::now(-self::ttl())]);
+    }
+
+    /* ------------------------------------------------------------ 複製快照 */
+
+    private static function snapshot(): array
+    {
+        return self::$snap ??= json_decode(file_get_contents(database_path('demo/snapshot.json')), true);
+    }
+
+    /** 快照裡的相對時間 {$t: 秒} / {$d: 天} 換成實際日期 */
+    private static function v(mixed $v): mixed
+    {
+        if (is_array($v) && array_key_exists('$t', $v)) return gmdate('Y-m-d H:i:s', self::$now + (int) $v['$t']);
+        if (is_array($v) && array_key_exists('$d', $v)) return gmdate('Y-m-d', strtotime(gmdate('Y-m-d', self::$now) . ' 00:00:00 UTC') + (int) $v['$d'] * 86400);
+        return $v;
+    }
+
+    /** 編輯器內容裡的元件設定（data-props）與站內圖片網址也要換成新的 ID */
+    private static function remapBody(?string $json, array $map): ?string
+    {
+        if ($json === null) return null;
+        $json = preg_replace_callback('/(&quot;|\\\\")(feed|nav)\1:(\d+)/', function ($m) use ($map) {
+            $t = $m[2] === 'feed' ? 'feeds' : 'navbars';
+            return $m[1] . $m[2] . $m[1] . ':' . ($map[$t][(int) $m[3]] ?? $m[3]);
+        }, $json);
+        return preg_replace_callback('#/api/media/(\d+)/file#', fn ($m) => '/api/media/' . ($map['media'][(int) $m[1]] ?? $m[1]) . '/file', $json);
+    }
+
+    private static function seed(string $sbx): void
+    {
+        $s = self::snapshot();
+        self::$now = time();
+        $map = ['sites' => [], 'users' => [], 'terms' => [], 'media' => [], 'contents' => [], 'templates' => [], 'navbars' => [], 'nav_items' => [], 'feeds' => []];
+        // 用參照取得最新的對應表（箭頭函式會複製一份，後來加入的 ID 看不到）
+        $m = function (string $t, $old) use (&$map) { return $old === null ? null : ($map[$t][(int) $old] ?? null); };
+
+        // 一筆一筆寫入、取得新 ID（之後的資料表要用）
+        $ins = function (string $table, array $row, bool $withSbx = true) use ($sbx): int {
+            unset($row['id']);
+            $row = array_map(fn ($v) => self::v($v), $row);
+            if ($withSbx) $row = ['sandbox_id' => $sbx] + $row;
+            $cols = array_keys($row);
+            return Db::insert("INSERT INTO {$table} (" . implode(',', $cols) . ') VALUES (' . Db::in($cols) . ')', array_values($row));
+        };
+        // 不會被其他資料參照的資料表：分批一次寫入
+        $bulk = function (string $table, array $rows) {
+            if (!$rows) return;
+            foreach (array_chunk($rows, 100) as $chunk) {
+                $cols = array_keys($chunk[0]);
+                $ph = '(' . Db::in($cols) . ')';
+                $vals = [];
+                foreach ($chunk as $r) foreach ($cols as $c) $vals[] = self::v($r[$c]);
+                Db::exec("INSERT INTO {$table} (" . implode(',', $cols) . ') VALUES ' . implode(',', array_fill(0, count($chunk), $ph)), $vals);
+            }
+        };
+
+        foreach ($s['sites'] as $r) $map['sites'][$r['id']] = $ins('sites', $r);
+        foreach ($s['users'] as $r) { $r['site_id'] = $m('sites', $r['site_id']); $map['users'][$r['id']] = $ins('users', $r); }
+        foreach ($s['terms'] as $r) { $r['site_id'] = $m('sites', $r['site_id']); $map['terms'][$r['id']] = $ins('terms', $r); }
+        foreach ($s['media'] as $r) {
+            $r['site_id'] = $m('sites', $r['site_id']); $r['category_id'] = $m('terms', $r['category_id']); $r['uploader_id'] = $m('users', $r['uploader_id']);
+            $map['media'][$r['id']] = $ins('media', $r);
+        }
+        foreach ($s['navbars'] as $r) { $r['site_id'] = $m('sites', $r['site_id']); $r['brand_media_id'] = $m('media', $r['brand_media_id']); $map['navbars'][$r['id']] = $ins('navbars', $r); }
+        foreach ($s['feeds'] as $r) { $r['site_id'] = $m('sites', $r['site_id']); $map['feeds'][$r['id']] = $ins('feeds', $r); }
+        foreach ($s['contents'] as $r) {
+            foreach (['site_id' => 'sites', 'author_id' => 'users', 'category_id' => 'terms', 'featured_media_id' => 'media', 'review_by' => 'users'] as $col => $t) $r[$col] = $m($t, $r[$col]);
+            $r['body'] = self::remapBody($r['body'], $map);
+            $r['pending_body'] = self::remapBody($r['pending_body'], $map);
+            $map['contents'][$r['id']] = $ins('contents', $r);
+        }
+        foreach ($s['templates'] as $r) {
+            $r['site_id'] = $m('sites', $r['site_id']); $r['author_id'] = $m('users', $r['author_id']); $r['body'] = self::remapBody($r['body'], $map);
+            $map['templates'][$r['id']] = $ins('templates', $r);
+        }
+        foreach ($s['nav_items'] as $r) {
+            $r['navbar_id'] = $m('navbars', $r['navbar_id']); $r['parent_id'] = $m('nav_items', $r['parent_id']);
+            $r['ref_id'] = match ($r['type']) { 'page', 'post' => $m('contents', $r['ref_id']), 'category' => $m('terms', $r['ref_id']), default => null };
+            $map['nav_items'][$r['id']] = $ins('nav_items', $r, false);
+        }
+        $bulk('feed_items', array_map(function ($r) use ($m) {
+            unset($r['id']);
+            $r['feed_id'] = $m('feeds', $r['feed_id']); $r['media_id'] = $m('media', $r['media_id']);
+            $r['ref_id'] = in_array($r['link_type'], ['page', 'post'], true) ? $m('contents', $r['ref_id']) : null;
+            return $r;
+        }, $s['feed_items']));
+        $bulk('content_tags', array_map(fn ($r) => ['content_id' => $m('contents', $r['content_id']), 'term_id' => $m('terms', $r['term_id'])], $s['content_tags']));
+        $bulk('revisions', array_map(function ($r) use ($m, $sbx, $map) {
+            unset($r['id']);
+            $r['entity_id'] = $m($r['entity'] === 'template' ? 'templates' : 'contents', $r['entity_id']);
+            $r['author_id'] = $m('users', $r['author_id']); $r['body'] = self::remapBody($r['body'], $map);
+            return ['sandbox_id' => $sbx] + $r;
+        }, $s['revisions']));
+        $bulk('site_components', array_map(fn ($r) => ['site_id' => $m('sites', $r['site_id'])] + $r, $s['site_components']));
+        $bulk('logs', array_map(function ($r) use ($m, $sbx) {
+            unset($r['id']);
+            $r['site_id'] = $m('sites', $r['site_id']); $r['user_id'] = $m('users', $r['user_id']);
+            return ['sandbox_id' => $sbx] + $r;
+        }, $s['logs']));
+        $bulk('blocks', array_map(function ($r) use ($m, $sbx, $map) {
+            unset($r['id']);
+            $r['site_id'] = $m('sites', $r['site_id']); $r['owner_id'] = $m('users', $r['owner_id']); $r['body'] = self::remapBody($r['body'], $map);
+            return ['sandbox_id' => $sbx] + $r;
+        }, $s['blocks'] ?? []));
+
+        // 站台設定裡的首頁、分享圖、網站圖示也要換成新 ID
+        foreach ($s['sites'] as $r) {
+            $set = J::arr($r['settings']);
+            if (!empty($set['web']['homePageId'])) $set['web']['homePageId'] = $m('contents', $set['web']['homePageId']);
+            foreach (['shareImage', 'favicon'] as $k) if (!empty($set['web'][$k])) $set['web'][$k] = $m('media', $set['web'][$k]);
+            Db::exec('UPDATE sites SET settings = ? WHERE id = ?', [J::enc($set), $map['sites'][$r['id']]]);
+        }
+    }
+}

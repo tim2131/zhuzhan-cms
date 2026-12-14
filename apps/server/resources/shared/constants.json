@@ -1,0 +1,1123 @@
+{
+ "brand": {
+  "name": "築站",
+  "en": "ZHUZHAN CMS",
+  "tagline": "什麼網站都能自己蓋的管理平台",
+  "version": "1.0.0"
+ },
+ "demoPassword": "Demo-Pass-2026!",
+ "roles": [
+  "rescue",
+  "super",
+  "admin",
+  "user"
+ ],
+ "roleLabel": {
+  "rescue": "救援帳號",
+  "super": "最高管理者",
+  "admin": "一般管理者",
+  "user": "投稿者"
+ },
+ "roleRank": {
+  "rescue": 4,
+  "super": 3,
+  "admin": 2,
+  "user": 1
+ },
+ "demoAccounts": [
+  {
+   "role": "super",
+   "account": "super",
+   "name": "陳淑芬",
+   "title": "數位推廣組 組長",
+   "hint": "全部功能：多站台、元件管理、權限總覽、帳號安全設定"
+  },
+  {
+   "role": "admin",
+   "account": "editor",
+   "name": "林冠宇",
+   "title": "網站編輯",
+   "hint": "頁面、文章、媒體、頁首頁尾、導覽列、橫幅、審核文章"
+  },
+  {
+   "role": "user",
+   "account": "writer",
+   "name": "黃詩涵",
+   "title": "教育推廣專員",
+   "hint": "撰寫文章並送審，只看得到儀表板、個人專區與文章"
+  }
+ ],
+ "visibility": {
+  "publish": "發布",
+  "draft": "草稿",
+  "private": "私密",
+  "password": "受密碼保護"
+ },
+ "trashDays": 30,
+ "modules": {
+  "Banner": "橫幅",
+  "ComponentHub": "多站台元件管理",
+  "Logger": "操作記錄、網站統計、佇列失敗",
+  "Marquee": "跑馬燈",
+  "Media": "媒體",
+  "NavigationBar": "導覽列",
+  "Page": "頁面、版面配置、頁面模板",
+  "Permission": "權限總覽",
+  "Plugins": "AI 使用紀錄",
+  "Post": "文章、文章模板",
+  "Setting": "系統設定、網站設定",
+  "Tenant": "多站台管理",
+  "Term": "文章分類、文章標籤、媒體分類",
+  "User": "使用者"
+ },
+ "permissions": [
+  {
+   "code": "dashboard.view",
+   "desc": "查看儀表板",
+   "module": "Setting",
+   "roles": [
+    "rescue",
+    "super",
+    "admin",
+    "user"
+   ],
+   "fixed": true
+  },
+  {
+   "code": "profile.update",
+   "desc": "修改自己的姓名與密碼",
+   "module": "User",
+   "roles": [
+    "rescue",
+    "super",
+    "admin",
+    "user"
+   ],
+   "fixed": true
+  },
+  {
+   "code": "page.view",
+   "desc": "查看頁面清單",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "page.edit",
+   "desc": "新增、編輯、複製頁面",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "page.view"
+   ]
+  },
+  {
+   "code": "page.publish",
+   "desc": "發布頁面",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "page.edit"
+   ]
+  },
+  {
+   "code": "page.trash",
+   "desc": "頁面移至回收桶、還原",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "page.view"
+   ]
+  },
+  {
+   "code": "page.delete",
+   "desc": "永久刪除頁面、清空回收桶",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "page.trash"
+   ]
+  },
+  {
+   "code": "page.template",
+   "desc": "管理頁面模板",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "page.view"
+   ]
+  },
+  {
+   "code": "theme.edit",
+   "desc": "編輯版面配置（頁首、頁尾）",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "content.others",
+   "desc": "管理他人的頁面、文章、媒體與模板",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "post.view",
+   "desc": "查看文章清單",
+   "module": "Post",
+   "roles": [
+    "rescue",
+    "super",
+    "admin",
+    "user"
+   ]
+  },
+  {
+   "code": "post.edit",
+   "desc": "新增、編輯文章",
+   "module": "Post",
+   "roles": [
+    "rescue",
+    "super",
+    "admin",
+    "user"
+   ],
+   "requires": [
+    "post.view"
+   ]
+  },
+  {
+   "code": "post.publish",
+   "desc": "直接發布文章（免送審）",
+   "module": "Post",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "post.edit"
+   ]
+  },
+  {
+   "code": "post.review",
+   "desc": "審核文章（通過、退回）",
+   "module": "Post",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "post.view"
+   ]
+  },
+  {
+   "code": "post.trash",
+   "desc": "文章移至回收桶、還原",
+   "module": "Post",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "post.view"
+   ]
+  },
+  {
+   "code": "post.delete",
+   "desc": "永久刪除文章、清空回收桶",
+   "module": "Post",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "post.trash"
+   ]
+  },
+  {
+   "code": "post.template",
+   "desc": "管理文章模板",
+   "module": "Post",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "post.view"
+   ]
+  },
+  {
+   "code": "term.manage",
+   "desc": "管理文章分類、標籤與媒體分類",
+   "module": "Term",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "media.view",
+   "desc": "查看媒體庫",
+   "module": "Media",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "media.upload",
+   "desc": "上傳媒體（含編輯器內上傳）",
+   "module": "Media",
+   "roles": [
+    "rescue",
+    "super",
+    "admin",
+    "user"
+   ]
+  },
+  {
+   "code": "media.edit",
+   "desc": "編輯、裁切、刪除媒體",
+   "module": "Media",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "media.view"
+   ]
+  },
+  {
+   "code": "nav.manage",
+   "desc": "管理導覽列",
+   "module": "NavigationBar",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "banner.manage",
+   "desc": "管理橫幅",
+   "module": "Banner",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "media.upload"
+   ]
+  },
+  {
+   "code": "marquee.manage",
+   "desc": "管理跑馬燈",
+   "module": "Marquee",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "user.view",
+   "desc": "查看使用者",
+   "module": "User",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "user.manage",
+   "desc": "新增、編輯、停用、刪除使用者",
+   "module": "User",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "user.view"
+   ]
+  },
+  {
+   "code": "user.io",
+   "desc": "匯入、匯出使用者",
+   "module": "User",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "user.manage"
+   ]
+  },
+  {
+   "code": "user.setting",
+   "desc": "設定密碼、登入與兩步驟驗證規則",
+   "module": "User",
+   "roles": [
+    "rescue",
+    "super"
+   ],
+   "superOnly": true
+  },
+  {
+   "code": "permission.view",
+   "desc": "查看權限總覽",
+   "module": "Permission",
+   "roles": [
+    "rescue",
+    "super"
+   ]
+  },
+  {
+   "code": "permission.edit",
+   "desc": "編輯一般管理者與投稿者的權限",
+   "module": "Permission",
+   "roles": [
+    "rescue",
+    "super"
+   ],
+   "superOnly": true,
+   "requires": [
+    "permission.view"
+   ]
+  },
+  {
+   "code": "log.view",
+   "desc": "查看操作記錄",
+   "module": "Logger",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "log.export",
+   "desc": "匯出操作記錄與網站統計",
+   "module": "Logger",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ],
+   "requires": [
+    "log.view"
+   ]
+  },
+  {
+   "code": "setting.web",
+   "desc": "網站設定",
+   "module": "Setting",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "setting.style",
+   "desc": "全站樣式與進階 CSS",
+   "module": "Setting",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "setting.cache",
+   "desc": "清除本站快取",
+   "module": "Setting",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "html.custom",
+   "desc": "使用「自訂 HTML」元件",
+   "module": "Page",
+   "roles": [
+    "rescue",
+    "super",
+    "admin"
+   ]
+  },
+  {
+   "code": "tenant.manage",
+   "desc": "多站台管理（新增、停用、刪除站台）",
+   "module": "Tenant",
+   "roles": [
+    "super"
+   ],
+   "superOnly": true,
+   "mainOnly": true
+  },
+  {
+   "code": "component.manage",
+   "desc": "多站台元件管理",
+   "module": "ComponentHub",
+   "roles": [
+    "super"
+   ],
+   "superOnly": true,
+   "mainOnly": true
+  }
+ ],
+ "componentCategories": {
+  "layout": "版面結構",
+  "text": "文字",
+  "media": "媒體",
+  "interactive": "互動",
+  "nav": "導覽與公告",
+  "data": "資料列表"
+ },
+ "components": [
+  [
+   "col-1",
+   "1 欄",
+   "layout"
+  ],
+  [
+   "col-2",
+   "2 欄",
+   "layout"
+  ],
+  [
+   "col-3",
+   "3 欄",
+   "layout"
+  ],
+  [
+   "col-37",
+   "2 欄 (3/7)",
+   "layout"
+  ],
+  [
+   "section",
+   "獨立內容",
+   "layout"
+  ],
+  [
+   "container",
+   "版面容器",
+   "layout"
+  ],
+  [
+   "theme-section",
+   "主題區段",
+   "layout"
+  ],
+  [
+   "text",
+   "文字",
+   "text"
+  ],
+  [
+   "link",
+   "超連結",
+   "text"
+  ],
+  [
+   "link-block",
+   "超連結區塊",
+   "text"
+  ],
+  [
+   "quote",
+   "引用",
+   "text"
+  ],
+  [
+   "heading",
+   "標題與段落",
+   "text"
+  ],
+  [
+   "html",
+   "自訂 HTML",
+   "text"
+  ],
+  [
+   "code",
+   "程式碼區塊",
+   "text"
+  ],
+  [
+   "video",
+   "影片",
+   "media"
+  ],
+  [
+   "map",
+   "地圖",
+   "media"
+  ],
+  [
+   "audio",
+   "音訊",
+   "media"
+  ],
+  [
+   "file",
+   "附件",
+   "media"
+  ],
+  [
+   "hero",
+   "背景圖文",
+   "media"
+  ],
+  [
+   "gallery",
+   "圖庫",
+   "media"
+  ],
+  [
+   "figure",
+   "圖片（含說明）",
+   "media"
+  ],
+  [
+   "media-text",
+   "圖文區塊",
+   "media"
+  ],
+  [
+   "accordion",
+   "可展開內容",
+   "interactive"
+  ],
+  [
+   "button",
+   "按鈕",
+   "interactive"
+  ],
+  [
+   "tabs",
+   "分頁",
+   "interactive"
+  ],
+  [
+   "search",
+   "搜尋",
+   "interactive"
+  ],
+  [
+   "banner",
+   "輪播橫幅",
+   "nav"
+  ],
+  [
+   "marquee",
+   "跑馬燈",
+   "nav"
+  ],
+  [
+   "navbar",
+   "導覽列",
+   "nav"
+  ],
+  [
+   "post-cards",
+   "文章卡片",
+   "data"
+  ],
+  [
+   "site-news",
+   "子站台最新消息",
+   "data"
+  ],
+  [
+   "view-counter",
+   "瀏覽計數器",
+   "data"
+  ]
+ ],
+ "defaultUserSettings": {
+  "password": {
+   "maxAgeDays": 90,
+   "historyCount": 3,
+   "changeIntervalDays": 1,
+   "resetIntervalHours": 24,
+   "forceChangeOnExpire": true,
+   "logoutAfterChange": true
+  },
+  "login": {
+   "maxFailures": 3,
+   "lockMinutes": 5,
+   "idleLogoutMinutes": 30,
+   "idleDisableDays": 180
+  },
+  "twofa": {
+   "enabled": false
+  }
+ },
+ "userSettingLimits": {
+  "password": {
+   "maxAgeDays": [
+    1,
+    90
+   ],
+   "historyCount": [
+    0,
+    3
+   ],
+   "changeIntervalDays": [
+    0,
+    1
+   ],
+   "resetIntervalHours": [
+    0,
+    24
+   ]
+  },
+  "login": {
+   "maxFailures": [
+    0,
+    3
+   ],
+   "lockMinutes": [
+    0,
+    5
+   ],
+   "idleLogoutMinutes": [
+    0,
+    120
+   ],
+   "idleDisableDays": [
+    0,
+    180
+   ]
+  }
+ },
+ "defaultWebSettings": {
+  "favicon": null,
+  "homePageId": null,
+  "lang": "zh-TW",
+  "panelLang": "",
+  "backToTop": false,
+  "siteName": "",
+  "description": "",
+  "shareImage": null,
+  "googleVerify": "",
+  "noindex": false,
+  "revisions": {
+   "post": 20,
+   "page": 20
+  },
+  "cache": {
+   "page": 30,
+   "post": 30
+  },
+  "alertEmail": "",
+  "ai": {
+   "enabled": false
+  }
+ },
+ "defaultTheme": {
+  "colors": {
+   "primary": "#1f6feb",
+   "secondary": "#0f766e",
+   "accent": "#c2410c",
+   "text": "#1f2937",
+   "muted": "#6b7280",
+   "bg": "#ffffff",
+   "surface": "#f5f7fa",
+   "border": "#e5e7eb"
+  },
+  "font": {
+   "body": "Noto Sans TC",
+   "heading": "Noto Sans TC",
+   "baseSize": 16,
+   "lineHeight": 1.75
+  },
+  "heading": {
+   "weight": 700,
+   "h1": 2.25,
+   "h2": 1.75,
+   "h3": 1.375
+  },
+  "button": {
+   "radius": 8,
+   "paddingY": 0.6,
+   "paddingX": 1.25,
+   "weight": 600
+  },
+  "link": {
+   "underline": "hover"
+  },
+  "container": 1200,
+  "radius": 14,
+  "motion": {
+   "preset": "fade-up",
+   "speed": "normal",
+   "onScroll": true
+  },
+  "css": ""
+ },
+ "motionPresets": {
+  "none": "無動畫",
+  "fade": "淡入",
+  "fade-up": "向上淡入",
+  "zoom": "縮放淡入",
+  "slide-left": "由右滑入",
+  "slide-right": "由左滑入"
+ },
+ "langs": {
+  "zh-TW": "繁體中文",
+  "en": "English"
+ },
+ "bulkActions": {
+  "trash": "移至回收桶",
+  "restore": "還原",
+  "delete": "永久刪除",
+  "publish": "發布",
+  "draft": "改為草稿"
+ },
+ "contentStatus": {
+  "publish": "已發布",
+  "scheduled": "排程發布",
+  "expired": "已下架",
+  "draft": "草稿",
+  "private": "私密",
+  "password": "受密碼保護",
+  "pending": "待審核",
+  "rejected": "已退回",
+  "trash": "回收桶"
+ },
+ "uploadTypes": [
+  {
+   "group": "圖片",
+   "mime": "image/jpeg",
+   "ext": [
+    "jpg",
+    "jpeg"
+   ]
+  },
+  {
+   "group": "圖片",
+   "mime": "image/png",
+   "ext": [
+    "png"
+   ]
+  },
+  {
+   "group": "圖片",
+   "mime": "image/gif",
+   "ext": [
+    "gif"
+   ]
+  },
+  {
+   "group": "圖片",
+   "mime": "image/webp",
+   "ext": [
+    "webp"
+   ]
+  },
+  {
+   "group": "文件",
+   "mime": "application/pdf",
+   "ext": [
+    "pdf"
+   ]
+  },
+  {
+   "group": "文件",
+   "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+   "ext": [
+    "docx"
+   ]
+  },
+  {
+   "group": "文件",
+   "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+   "ext": [
+    "xlsx"
+   ]
+  },
+  {
+   "group": "文件",
+   "mime": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+   "ext": [
+    "pptx"
+   ]
+  },
+  {
+   "group": "文件",
+   "mime": "application/vnd.oasis.opendocument.text",
+   "ext": [
+    "odt"
+   ]
+  },
+  {
+   "group": "文件",
+   "mime": "application/vnd.oasis.opendocument.spreadsheet",
+   "ext": [
+    "ods"
+   ]
+  },
+  {
+   "group": "文件",
+   "mime": "application/msword",
+   "ext": [
+    "doc",
+    "xls",
+    "ppt"
+   ]
+  },
+  {
+   "group": "文字",
+   "mime": "text/plain",
+   "ext": [
+    "txt",
+    "csv",
+    "vtt"
+   ]
+  },
+  {
+   "group": "音訊",
+   "mime": "audio/mpeg",
+   "ext": [
+    "mp3"
+   ]
+  },
+  {
+   "group": "音訊",
+   "mime": "audio/wav",
+   "ext": [
+    "wav"
+   ]
+  },
+  {
+   "group": "音訊",
+   "mime": "audio/mp4",
+   "ext": [
+    "m4a"
+   ]
+  },
+  {
+   "group": "影片",
+   "mime": "video/mp4",
+   "ext": [
+    "mp4"
+   ]
+  },
+  {
+   "group": "影片",
+   "mime": "video/webm",
+   "ext": [
+    "webm"
+   ]
+  }
+ ],
+ "uploadMaxBytes": 4194304,
+ "builtinLayouts": [
+  {
+   "key": "hero",
+   "name": "主視覺：滿版背景圖",
+   "category": "主視覺",
+   "desc": "背景大圖、標題、說明與按鈕",
+   "html": "<section data-zz-c=\"hero\" class=\"zz-hero\" style=\"background-image:url(/seed/banner-1.jpg)\"><div class=\"zz-hero-inner zz-container\"><span class=\"zz-kicker\">WELCOME</span><h2>把重要的事放在第一眼</h2><p>一句話說明這一頁要做什麼，再給訪客下一步。</p><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-primary\" href=\"#\">立即了解</a><a data-zz-c=\"button\" class=\"zz-btn zz-btn-light\" href=\"#\">聯絡我們</a></div></div></section>"
+  },
+  {
+   "key": "hero-split",
+   "name": "主視覺：左右分割",
+   "category": "主視覺",
+   "desc": "左邊大標題、右邊圖片，適合品牌與產品",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"col-2\" class=\"zz-row zz-row-2 zz-hero-split\"><div class=\"zz-col\"><span class=\"zz-eyebrow\">NEW</span><h1 class=\"zz-display\">一句有力量的主標題</h1><p class=\"zz-lead\">用兩三行說清楚你提供什麼、給誰用。</p><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-primary\" href=\"#\">開始使用</a><a data-zz-c=\"button\" class=\"zz-btn zz-btn-outline\" href=\"#\">了解更多</a></div></div><div class=\"zz-col\"><img class=\"zz-hero-img\" src=\"/seed/news-1.jpg\" alt=\"主視覺圖片\"></div></div></div></section>"
+  },
+  {
+   "key": "display",
+   "name": "大字標題",
+   "category": "主視覺",
+   "desc": "雜誌風的大標與引言",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div class=\"zz-display-block\"><span class=\"zz-eyebrow\">CHAPTER 01</span><h2 class=\"zz-display\">大字標題，<br>讓版面有節奏</h2><p class=\"zz-lead\">一段引言，帶出這一區的主題。</p></div></div></section>"
+  },
+  {
+   "key": "features",
+   "name": "三欄重點",
+   "category": "內容",
+   "desc": "三個重點並排",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>提供的服務</h2><p>用三個重點說清楚。</p></div><div data-zz-c=\"col-3\" class=\"zz-row zz-row-3\"><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點一</h3><p>一句話說明。</p></div></div><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點二</h3><p>一句話說明。</p></div></div><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點三</h3><p>一句話說明。</p></div></div></div></div></section>"
+  },
+  {
+   "key": "stats",
+   "name": "數據亮點",
+   "category": "內容",
+   "desc": "三到四個大數字",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div class=\"zz-stats\"><div class=\"zz-stat\"><strong>30</strong><span>天展期</span></div><div class=\"zz-stat\"><strong>12</strong><span>位藝術家</span></div><div class=\"zz-stat\"><strong>8</strong><span>處展點</span></div><div class=\"zz-stat\"><strong>免費</strong><span>入場</span></div></div></div></section>"
+  },
+  {
+   "key": "steps",
+   "name": "時間軸／步驟",
+   "category": "內容",
+   "desc": "依序排列的流程或時程",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>活動時程</h2></div><ol class=\"zz-steps\"><li><span class=\"zz-step-when\">STEP 1</span><h3>線上報名</h3><p>填寫表單並收到確認信。</p></li><li><span class=\"zz-step-when\">STEP 2</span><h3>現場報到</h3><p>活動當天出示確認信。</p></li><li><span class=\"zz-step-when\">STEP 3</span><h3>開始參加</h3><p>依照指示入場。</p></li></ol></div></section>"
+  },
+  {
+   "key": "team",
+   "name": "團隊介紹",
+   "category": "內容",
+   "desc": "成員照片、職稱與介紹",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>我們的團隊</h2></div><div class=\"zz-team\"><div class=\"zz-person\"><img src=\"/seed/news-5.jpg\" alt=\"成員姓名\"><h3>成員姓名</h3><span>職稱</span><p>一句話介紹。</p></div><div class=\"zz-person\"><img src=\"/seed/news-6.jpg\" alt=\"成員姓名\"><h3>成員姓名</h3><span>職稱</span><p>一句話介紹。</p></div><div class=\"zz-person\"><img src=\"/seed/news-7.jpg\" alt=\"成員姓名\"><h3>成員姓名</h3><span>職稱</span><p>一句話介紹。</p></div></div></div></section>"
+  },
+  {
+   "key": "faq",
+   "name": "常見問題",
+   "category": "內容",
+   "desc": "可展開的問答清單",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>常見問題</h2></div><div data-zz-c=\"accordion\" class=\"zz-accordion\"><details><summary>如何申請？</summary><div class=\"zz-acc-body\"><p>請填寫線上表單並上傳文件。</p></div></details><details><summary>多久會有結果？</summary><div class=\"zz-acc-body\"><p>一般於 7 個工作天內回覆。</p></div></details><details><summary>可以修改已送出的申請嗎？</summary><div class=\"zz-acc-body\"><p>審核前可以撤回後重新送出。</p></div></details></div></div></section>"
+  },
+  {
+   "key": "pricing",
+   "name": "方案價格",
+   "category": "商業",
+   "desc": "三欄方案比較",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section zz-tone-soft\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>選擇適合的方案</h2></div><div class=\"zz-pricing\"><div class=\"zz-plan\"><h3>基本</h3><p class=\"zz-price\"><strong>NT$0</strong><span>／月</span></p><ul><li>1 個網站</li><li>基本元件</li><li>Email 支援</li></ul><a data-zz-c=\"button\" class=\"zz-btn zz-btn-outline\" href=\"#\">選擇方案</a></div><div class=\"zz-plan zz-plan-em\"><h3>專業</h3><p class=\"zz-price\"><strong>NT$990</strong><span>／月</span></p><ul><li>3 個網站</li><li>全部元件</li><li>修訂版本 50 份</li></ul><a data-zz-c=\"button\" class=\"zz-btn zz-btn-primary\" href=\"#\">選擇方案</a></div><div class=\"zz-plan\"><h3>企業</h3><p class=\"zz-price\"><strong>洽詢</strong><span></span></p><ul><li>不限網站數</li><li>專人導入</li><li>SLA 保證</li></ul><a data-zz-c=\"button\" class=\"zz-btn zz-btn-outline\" href=\"#\">選擇方案</a></div></div></div></section>"
+  },
+  {
+   "key": "products",
+   "name": "商品卡片",
+   "category": "商業",
+   "desc": "圖片、名稱、價格",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>精選商品</h2></div><div class=\"zz-products\"><a class=\"zz-product\" href=\"#\"><img src=\"/seed/news-2.jpg\" alt=\"商品名稱\"><h3>商品名稱</h3><p>一句話介紹。</p><strong>NT$480</strong></a><a class=\"zz-product\" href=\"#\"><img src=\"/seed/news-4.jpg\" alt=\"商品名稱\"><h3>商品名稱</h3><p>一句話介紹。</p><strong>NT$680</strong></a><a class=\"zz-product\" href=\"#\"><img src=\"/seed/news-6.jpg\" alt=\"商品名稱\"><h3>商品名稱</h3><p>一句話介紹。</p><strong>NT$320</strong></a></div></div></section>"
+  },
+  {
+   "key": "logos",
+   "name": "合作夥伴",
+   "category": "商業",
+   "desc": "一排合作單位名稱",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><p class=\"zz-logos-title\">合作夥伴</p><div class=\"zz-logos\"><span>甲山設計</span><span>乙川文化</span><span>丙海基金會</span><span>丁原科技</span><span>戊林出版</span></div></div></section>"
+  },
+  {
+   "key": "quotes",
+   "name": "使用者回饋",
+   "category": "商業",
+   "desc": "兩到三則引言",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section zz-tone-soft\"><div class=\"zz-container\"><div class=\"zz-quotes\"><figure class=\"zz-say\"><blockquote>這裡放一段使用者的回饋。</blockquote><figcaption><b>姓名</b><span>身分</span></figcaption></figure><figure class=\"zz-say\"><blockquote>這裡放另一段回饋。</blockquote><figcaption><b>姓名</b><span>身分</span></figcaption></figure></div></div></section>"
+  },
+  {
+   "key": "cta",
+   "name": "行動呼籲",
+   "category": "行銷",
+   "desc": "一句話加一個按鈕",
+   "html": "<section data-zz-c=\"theme-section\" class=\"zz-section zz-tone-brand\"><div class=\"zz-container\"><div class=\"zz-cta\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>準備好開始了嗎？</h2><p>有任何問題都可以和我們聯繫。</p></div><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-light\" href=\"#\">聯絡我們</a></div></div></div></section>"
+  },
+  {
+   "key": "contact",
+   "name": "聯絡資訊＋地圖",
+   "category": "行銷",
+   "desc": "地址、電話、時間與地圖",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"col-2\" class=\"zz-row zz-row-2\"><div class=\"zz-col\"><div class=\"zz-contact\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>聯絡資訊</h2></div><dl><dt>地址</dt><dd>請輸入地址</dd><dt>電話</dt><dd>(02) 0000-0000</dd><dt>時間</dt><dd>週二至週日 10:00–18:00</dd></dl></div></div><div class=\"zz-col\"><div data-zz-c=\"map\" class=\"zz-map\" data-q=\"台北車站\" title=\"位置地圖\"><div class=\"zz-map-ph\"><span class=\"zz-map-pin\"></span><strong>位置地圖</strong><span>台北車站</span></div></div></div></div></div></section>"
+  },
+  {
+   "key": "post-row",
+   "name": "最新文章",
+   "category": "文章",
+   "desc": "三張最新文章卡片，自動帶入",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"post-cards\" data-zz=\"post-cards\" data-props=\"{&quot;category&quot;:&quot;&quot;,&quot;count&quot;:3,&quot;title&quot;:&quot;最新文章&quot;,&quot;subtitle&quot;:&quot;LATEST POSTS&quot;,&quot;more&quot;:&quot;看更多&quot;,&quot;moreHref&quot;:&quot;#&quot;,&quot;cols&quot;:3}\"></div></div></section>"
+  }
+ ],
+ "pageStarters": [
+  {
+   "key": "company",
+   "name": "企業首頁",
+   "desc": "主視覺、服務、數據、回饋、行動呼籲",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"col-2\" class=\"zz-row zz-row-2 zz-hero-split\"><div class=\"zz-col\"><span class=\"zz-eyebrow\">SINCE 2016</span><h1 class=\"zz-display\">把複雜的事，做得簡單</h1><p class=\"zz-lead\">我們協助團隊建立好用、好維護的數位服務。</p><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-primary\" href=\"#\">預約諮詢</a><a data-zz-c=\"button\" class=\"zz-btn zz-btn-outline\" href=\"#\">看看案例</a></div></div><div class=\"zz-col\"><img class=\"zz-hero-img\" src=\"/seed/news-1.jpg\" alt=\"主視覺\"></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>提供的服務</h2><p>用三個重點說清楚。</p></div><div data-zz-c=\"col-3\" class=\"zz-row zz-row-3\"><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點一</h3><p>一句話說明。</p></div></div><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點二</h3><p>一句話說明。</p></div></div><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點三</h3><p>一句話說明。</p></div></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section zz-tone-soft\"><div class=\"zz-container\"><div class=\"zz-stats\"><div class=\"zz-stat\"><strong>120+</strong><span>合作客戶</span></div><div class=\"zz-stat\"><strong>98%</strong><span>續約率</span></div><div class=\"zz-stat\"><strong>24h</strong><span>回覆時間</span></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section zz-tone-soft\"><div class=\"zz-container\"><div class=\"zz-quotes\"><figure class=\"zz-say\"><blockquote>這裡放一段使用者的回饋。</blockquote><figcaption><b>姓名</b><span>身分</span></figcaption></figure><figure class=\"zz-say\"><blockquote>這裡放另一段回饋。</blockquote><figcaption><b>姓名</b><span>身分</span></figcaption></figure></div></div></section><section data-zz-c=\"theme-section\" class=\"zz-section zz-tone-brand\"><div class=\"zz-container\"><div class=\"zz-cta\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>準備好開始了嗎？</h2><p>有任何問題都可以和我們聯繫。</p></div><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-light\" href=\"#\">聯絡我們</a></div></div></div></section>"
+  },
+  {
+   "key": "event",
+   "name": "活動頁",
+   "desc": "主視覺、亮點、時程、常見問題、報名",
+   "html": "<section data-zz-c=\"hero\" class=\"zz-hero\" style=\"background-image:url(/seed/banner-1.jpg)\"><div class=\"zz-hero-inner zz-container\"><span class=\"zz-kicker\">WELCOME</span><h2>把重要的事放在第一眼</h2><p>一句話說明這一頁要做什麼，再給訪客下一步。</p><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-primary\" href=\"#\">立即了解</a><a data-zz-c=\"button\" class=\"zz-btn zz-btn-light\" href=\"#\">聯絡我們</a></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div class=\"zz-stats\"><div class=\"zz-stat\"><strong>30</strong><span>天展期</span></div><div class=\"zz-stat\"><strong>12</strong><span>位藝術家</span></div><div class=\"zz-stat\"><strong>8</strong><span>處展點</span></div><div class=\"zz-stat\"><strong>免費</strong><span>入場</span></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>活動時程</h2></div><ol class=\"zz-steps\"><li><span class=\"zz-step-when\">STEP 1</span><h3>線上報名</h3><p>填寫表單並收到確認信。</p></li><li><span class=\"zz-step-when\">STEP 2</span><h3>現場報到</h3><p>活動當天出示確認信。</p></li><li><span class=\"zz-step-when\">STEP 3</span><h3>開始參加</h3><p>依照指示入場。</p></li></ol></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>常見問題</h2></div><div data-zz-c=\"accordion\" class=\"zz-accordion\"><details><summary>如何申請？</summary><div class=\"zz-acc-body\"><p>請填寫線上表單並上傳文件。</p></div></details><details><summary>多久會有結果？</summary><div class=\"zz-acc-body\"><p>一般於 7 個工作天內回覆。</p></div></details><details><summary>可以修改已送出的申請嗎？</summary><div class=\"zz-acc-body\"><p>審核前可以撤回後重新送出。</p></div></details></div></div></section><section data-zz-c=\"theme-section\" class=\"zz-section zz-tone-brand\"><div class=\"zz-container\"><div class=\"zz-cta\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>名額有限，現在就報名</h2><p>報名後會收到確認信。</p></div><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-light\" href=\"#\">立即報名</a></div></div></div></section>"
+  },
+  {
+   "key": "product",
+   "name": "產品介紹",
+   "desc": "分割主視覺、特色、方案、問答",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"col-2\" class=\"zz-row zz-row-2 zz-hero-split\"><div class=\"zz-col\"><span class=\"zz-eyebrow\">NEW</span><h1 class=\"zz-display\">一句有力量的主標題</h1><p class=\"zz-lead\">用兩三行說清楚你提供什麼、給誰用。</p><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-primary\" href=\"#\">開始使用</a><a data-zz-c=\"button\" class=\"zz-btn zz-btn-outline\" href=\"#\">了解更多</a></div></div><div class=\"zz-col\"><img class=\"zz-hero-img\" src=\"/seed/news-1.jpg\" alt=\"主視覺圖片\"></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>提供的服務</h2><p>用三個重點說清楚。</p></div><div data-zz-c=\"col-3\" class=\"zz-row zz-row-3\"><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點一</h3><p>一句話說明。</p></div></div><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點二</h3><p>一句話說明。</p></div></div><div class=\"zz-col\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h3>重點三</h3><p>一句話說明。</p></div></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section zz-tone-soft\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>選擇適合的方案</h2></div><div class=\"zz-pricing\"><div class=\"zz-plan\"><h3>基本</h3><p class=\"zz-price\"><strong>NT$0</strong><span>／月</span></p><ul><li>1 個網站</li><li>基本元件</li><li>Email 支援</li></ul><a data-zz-c=\"button\" class=\"zz-btn zz-btn-outline\" href=\"#\">選擇方案</a></div><div class=\"zz-plan zz-plan-em\"><h3>專業</h3><p class=\"zz-price\"><strong>NT$990</strong><span>／月</span></p><ul><li>3 個網站</li><li>全部元件</li><li>修訂版本 50 份</li></ul><a data-zz-c=\"button\" class=\"zz-btn zz-btn-primary\" href=\"#\">選擇方案</a></div><div class=\"zz-plan\"><h3>企業</h3><p class=\"zz-price\"><strong>洽詢</strong><span></span></p><ul><li>不限網站數</li><li>專人導入</li><li>SLA 保證</li></ul><a data-zz-c=\"button\" class=\"zz-btn zz-btn-outline\" href=\"#\">選擇方案</a></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>常見問題</h2></div><div data-zz-c=\"accordion\" class=\"zz-accordion\"><details><summary>如何申請？</summary><div class=\"zz-acc-body\"><p>請填寫線上表單並上傳文件。</p></div></details><details><summary>多久會有結果？</summary><div class=\"zz-acc-body\"><p>一般於 7 個工作天內回覆。</p></div></details><details><summary>可以修改已送出的申請嗎？</summary><div class=\"zz-acc-body\"><p>審核前可以撤回後重新送出。</p></div></details></div></div></section>"
+  },
+  {
+   "key": "portfolio",
+   "name": "作品集",
+   "desc": "大字標題、作品圖庫、聯絡",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div class=\"zz-display-block\"><span class=\"zz-eyebrow\">SELECTED WORKS</span><h2 class=\"zz-display\">近期作品</h2></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"gallery\" class=\"zz-gallery\"><figure><img src=\"/seed/news-1.jpg\" alt=\"作品一\"><figcaption>作品一</figcaption></figure><figure><img src=\"/seed/news-4.jpg\" alt=\"作品二\"><figcaption>作品二</figcaption></figure><figure><img src=\"/seed/news-5.jpg\" alt=\"作品三\"><figcaption>作品三</figcaption></figure><figure><img src=\"/seed/news-6.jpg\" alt=\"作品四\"><figcaption>作品四</figcaption></figure><figure><img src=\"/seed/news-7.jpg\" alt=\"作品五\"><figcaption>作品五</figcaption></figure><figure><img src=\"/seed/news-2.jpg\" alt=\"作品六\"><figcaption>作品六</figcaption></figure></div></div></section><section data-zz-c=\"theme-section\" class=\"zz-section zz-tone-brand\"><div class=\"zz-container\"><div class=\"zz-cta\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>準備好開始了嗎？</h2><p>有任何問題都可以和我們聯繫。</p></div><div class=\"zz-btns\"><a data-zz-c=\"button\" class=\"zz-btn zz-btn-light\" href=\"#\">聯絡我們</a></div></div></div></section>"
+  },
+  {
+   "key": "about",
+   "name": "關於我們",
+   "desc": "大字標題、圖文、時間軸、團隊",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div class=\"zz-display-block\"><span class=\"zz-eyebrow\">ABOUT</span><h2 class=\"zz-display\">關於我們</h2></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"media-text\" class=\"zz-media-text\"><div class=\"zz-mt-media\"><img src=\"/seed/about.jpg\" alt=\"辦公室\"></div><div class=\"zz-mt-body\"><h2>我們是誰</h2><p>用一段話介紹你們的起源與想做的事。</p></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>一路走來</h2></div><ol class=\"zz-steps\"><li><span class=\"zz-step-when\">2016</span><h3>成立</h3><p>從三個人的小團隊開始。</p></li><li><span class=\"zz-step-when\">2020</span><h3>擴編</h3><p>搬到現在的辦公室。</p></li><li><span class=\"zz-step-when\">2026</span><h3>下一步</h3><p>持續把事情做好。</p></li></ol></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>我們的團隊</h2></div><div class=\"zz-team\"><div class=\"zz-person\"><img src=\"/seed/news-5.jpg\" alt=\"成員姓名\"><h3>成員姓名</h3><span>職稱</span><p>一句話介紹。</p></div><div class=\"zz-person\"><img src=\"/seed/news-6.jpg\" alt=\"成員姓名\"><h3>成員姓名</h3><span>職稱</span><p>一句話介紹。</p></div><div class=\"zz-person\"><img src=\"/seed/news-7.jpg\" alt=\"成員姓名\"><h3>成員姓名</h3><span>職稱</span><p>一句話介紹。</p></div></div></div></section>"
+  },
+  {
+   "key": "contact",
+   "name": "聯絡我們",
+   "desc": "標題、聯絡資訊、地圖、常見問題",
+   "html": "<section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div class=\"zz-display-block\"><span class=\"zz-eyebrow\">CONTACT</span><h2 class=\"zz-display\">聯絡我們</h2><p class=\"zz-lead\">歡迎來信或來電。</p></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"col-2\" class=\"zz-row zz-row-2\"><div class=\"zz-col\"><div class=\"zz-contact\"><div data-zz-c=\"heading\" class=\"zz-heading\"><h2>聯絡資訊</h2></div><dl><dt>地址</dt><dd>請輸入地址</dd><dt>電話</dt><dd>(02) 0000-0000</dd><dt>時間</dt><dd>週二至週日 10:00–18:00</dd></dl></div></div><div class=\"zz-col\"><div data-zz-c=\"map\" class=\"zz-map\" data-q=\"台北車站\" title=\"位置地圖\"><div class=\"zz-map-ph\"><span class=\"zz-map-pin\"></span><strong>位置地圖</strong><span>台北車站</span></div></div></div></div></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"heading\" class=\"zz-heading zz-center\"><h2>常見問題</h2></div><div data-zz-c=\"accordion\" class=\"zz-accordion\"><details><summary>如何申請？</summary><div class=\"zz-acc-body\"><p>請填寫線上表單並上傳文件。</p></div></details><details><summary>多久會有結果？</summary><div class=\"zz-acc-body\"><p>一般於 7 個工作天內回覆。</p></div></details><details><summary>可以修改已送出的申請嗎？</summary><div class=\"zz-acc-body\"><p>審核前可以撤回後重新送出。</p></div></details></div></div></section>"
+  }
+ ],
+ "motionSpeed": {
+  "fast": 300,
+  "normal": 600,
+  "slow": 900
+ },
+ "fonts": [
+  "Noto Sans TC",
+  "Noto Serif TC",
+  "LXGW WenKai TC",
+  "Taipei Sans TC",
+  "system-ui"
+ ],
+ "newSite": {
+  "home": "<section data-zz-c=\"hero\" class=\"zz-hero zz-center\" style=\"background-image:url(/seed/banner-2.jpg)\"><div class=\"zz-hero-inner zz-container\"><h2>{{NAME}}</h2><p>歡迎來到我們的網站</p></div></section><section data-zz-c=\"section\" class=\"zz-section\"><div class=\"zz-container\"><div data-zz-c=\"post-cards\" data-zz=\"post-cards\" data-props=\"{&quot;category&quot;:&quot;latest-news&quot;,&quot;count&quot;:3,&quot;title&quot;:&quot;最新消息&quot;,&quot;subtitle&quot;:&quot;LATEST POSTS&quot;,&quot;more&quot;:&quot;看更多&quot;,&quot;moreHref&quot;:&quot;#&quot;,&quot;cols&quot;:3}\"></div></div></section>",
+  "header": "<div data-zz-c=\"navbar\" data-zz=\"navbar\" data-props=\"{&quot;nav&quot;:987654321,&quot;theme&quot;:&quot;light&quot;,&quot;sticky&quot;:true,&quot;align&quot;:&quot;right&quot;,&quot;mobile&quot;:&quot;drawer&quot;,&quot;search&quot;:true}\"></div>",
+  "footer": "<footer class=\"zz-footer\"><div class=\"zz-container\"><p>© {{YEAR}} {{NAME}}</p></div></footer>"
+ }
+}

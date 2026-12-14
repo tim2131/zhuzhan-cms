@@ -1,0 +1,38 @@
+# Render Blueprint：築站 API（Laravel 13＋FrankenPHP，免費方案）
+# 資料庫用 TiDB Cloud Starter（MySQL 相容、免費額度），連線資訊在 Render 後台填入（sync: false 的項目）
+services:
+  - type: web
+    name: zhuzhan-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: APP_KEY
+        generateValue: true
+      # 簽發登入憑證的密鑰（至少 32 字元，Render 自動產生）
+      - key: JWT_SECRET
+        generateValue: true
+      # 與 Vercel 共用的轉送密鑰：在 Vercel 設定相同的 EDGE_SECRET
+      - key: EDGE_SECRET
+        sync: false
+      # 前端網址（Vercel），例如 https://zhuzhan.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_DATABASE
+        value: zhuzhan
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: SANDBOX_TTL_HOURS
+        value: "24"
+      - key: MAX_SANDBOXES
+        value: "300"

@@ -1,0 +1,40 @@
+/* 築站後台設計 token：Figma 同一套（變數名稱一致） */
+:root {
+  --font: 'Noto Sans TC', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --bg: #f6f5f2; --surface: #ffffff; --surface-2: #faf9f7; --hover: #f2f1ed; --line: #e7e5e0; --line-strong: #d6d3cc;
+  --ink: #1c1d1f; --ink-2: #45464b; --muted: #6f7076; --faint: #9c9ca1;
+  --brand: #0e5a6b; --brand-hover: #0b4a59; --brand-soft: #e6f0f2; --brand-ink: #0b4a59; --on-brand: #ffffff;
+  --ok: #1f7a4d; --ok-soft: #e6f4ec; --warn: #b45309; --warn-soft: #fdf1e3; --danger: #b42318; --danger-soft: #fdeceb;
+  --violet: #6941c6; --violet-soft: #f1ecfb; --info: #1d5fa8; --info-soft: #e8f0fa;
+  --radius: 10px; --radius-sm: 7px; --radius-lg: 14px;
+  --shadow-pop: 0 16px 40px -12px rgba(16, 24, 40, .22), 0 2px 6px rgba(16, 24, 40, .06);
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, .04);
+  --ease: cubic-bezier(.2, .7, .2, 1); --dur: .18s; --dur-page: .3s;
+  --side-w: 248px; --side-w-mini: 64px; --top-h: 56px;
+  --scrim: rgba(16, 24, 40, .45);
+  --editor-chrome: #16181d; --editor-chrome-2: #1f2228; --editor-line: #2c3038; --editor-ink: #e6e7ea; --editor-muted: #9a9ea8;
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #121315; --surface: #1a1b1e; --surface-2: #1f2023; --hover: #24262a; --line: #2b2d31; --line-strong: #3a3c42;
+  --ink: #ececee; --ink-2: #c7c8cc; --muted: #9a9ba1; --faint: #6e6f75;
+  --brand: #4fb3c4; --brand-hover: #6cc3d2; --brand-soft: #16343a; --brand-ink: #8fd3df; --on-brand: #0b1416;
+  --ok: #56c08b; --ok-soft: #15301f; --warn: #f0a050; --warn-soft: #33240f; --danger: #f07a6e; --danger-soft: #3a1714;
+  --violet: #a68cf0; --violet-soft: #251c3d; --info: #74a9ea; --info-soft: #14243a;
+  --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .3);
+  --scrim: rgba(0, 0, 0, .6);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #121315; --surface: #1a1b1e; --surface-2: #1f2023; --hover: #24262a; --line: #2b2d31; --line-strong: #3a3c42;
+    --ink: #ececee; --ink-2: #c7c8cc; --muted: #9a9ba1; --faint: #6e6f75;
+    --brand: #4fb3c4; --brand-hover: #6cc3d2; --brand-soft: #16343a; --brand-ink: #8fd3df; --on-brand: #0b1416;
+    --ok: #56c08b; --ok-soft: #15301f; --warn: #f0a050; --warn-soft: #33240f; --danger: #f07a6e; --danger-soft: #3a1714;
+    --violet: #a68cf0; --violet-soft: #251c3d; --info: #74a9ea; --info-soft: #14243a;
+    --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .3);
+    --scrim: rgba(0, 0, 0, .6);
+    color-scheme: dark;
+  }
+}

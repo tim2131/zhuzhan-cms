@@ -1,0 +1,15 @@
+<?php
+// 築站的環境設定：缺少或太弱的設定在正式環境直接拒絕啟動（見 AppServiceProvider）
+return [
+    'jwt_secret' => env('JWT_SECRET', ''),
+    'cors_origins' => array_values(array_filter(array_map(fn ($s) => rtrim(trim($s), '/'), explode(',', (string) env('CORS_ORIGINS', 'http://localhost:5173') . ',' . (string) env('RENDER_EXTERNAL_URL', ''))))),
+    'cookie_secure' => env('COOKIE_SECURE') !== null ? filter_var(env('COOKIE_SECURE'), FILTER_VALIDATE_BOOL) : env('APP_ENV') === 'production',
+    'sandbox_ttl_hours' => (float) env('SANDBOX_TTL_HOURS', 24),
+    'max_sandboxes' => (int) env('MAX_SANDBOXES', 500),
+    // 平台前面的 CDN 會覆寫、無法偽造的訪客 IP 標頭（逗號分隔）；只在確定一定經過該 CDN 時設定
+    'client_ip_headers' => array_values(array_filter(array_map(fn ($s) => strtolower(trim($s)), explode(',', (string) env('CLIENT_IP_HEADER', ''))))),
+    // 前端（Vercel）轉送 /api 時帶的共用密鑰：只有帶對密鑰的請求，才相信它提供的訪客 IP
+    'edge_secret' => env('EDGE_SECRET', ''),
+    'bcrypt_cost' => (int) env('BCRYPT_COST', 10),
+    'display_timezone' => env('DISPLAY_TIMEZONE', 'Asia/Taipei'),
+];

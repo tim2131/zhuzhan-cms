@@ -1,0 +1,24 @@
+{
+  "name": "zhuzhan-cms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "築站 ZHUZHAN CMS：什麼網站都能自己蓋的網站管理平台（React＋GrapesJS 前端、Laravel 13 API），含訪客獨立沙盒",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev -w @zz/web",
+    "dev:api": "cd apps/server && php artisan serve --port=4200",
+    "build": "npm run build -w @zz/web",
+    "test": "cd apps/server && php artisan test && cd ../api && npx vitest run",
+    "export:shared": "cd apps/api && npx tsx --env-file=../../.env scripts-export.ts",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

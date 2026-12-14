@@ -1,0 +1,15 @@
+node_modules
+dist
+.env
+*.log
+coverage
+.DS_Store
+shots/
+# Laravel
+apps/server/vendor/
+apps/server/.env
+apps/server/storage/*.key
+apps/server/storage/logs/*.log
+apps/server/storage/framework/cache/data/*
+apps/server/bootstrap/cache/*.php
+.phpunit.result.cache

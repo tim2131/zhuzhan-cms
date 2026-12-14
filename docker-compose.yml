@@ -1,0 +1,37 @@
+# 築站｜正式版映像本機試跑：docker compose up --build，然後開 http://localhost:4210
+# （前台、後台、API 都在同一個容器；資料庫是本機的 MySQL 8.4）
+name: zhuzhan
+
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: zhuzhan
+      MYSQL_USER: zz
+      MYSQL_PASSWORD: zz-local
+      MYSQL_ROOT_PASSWORD: zz-root-local-only
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uzz", "-pzz-local"]
+      interval: 5s
+      retries: 30
+    volumes: [dbdata:/var/lib/mysql]
+
+  app:
+    build: { context: ., dockerfile: apps/server/Dockerfile }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: zhuzhan
+      DB_USERNAME: zz
+      DB_PASSWORD: zz-local
+      MYSQL_ATTR_SSL_CA: ""
+      COOKIE_SECURE: "false"
+      CORS_ORIGINS: http://localhost:4210
+      JWT_SECRET: local-docker-secret-please-change-0123456789
+    ports: ["4210:10000"]
+
+volumes:
+  dbdata:

@@ -1,0 +1,22 @@
+# 上班時段保持示範 API 清醒（Render 免費方案閒置 15 分鐘會休眠）
+# 台灣時間每天 08:00–20:00，每 14 分鐘呼叫一次 /api/health
+# 每月約 12 小時 × 31 天 ≈ 372 小時，在 Render 每月 750 小時的免費額度內；晚上讓它休眠，不佔用額度
+# 需要在 GitHub 專案的 Settings → Secrets and variables → Actions → Variables 設定 API_URL（例如 https://zhuzhan-api.onrender.com）
+name: keep-warm
+on:
+  schedule:
+    - cron: '*/14 0-11 * * *' # UTC 00:00–11:59 = 台灣 08:00–19:59
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: ping
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then echo "尚未設定 API_URL，略過"; exit 0; fi
+          # 冷啟動最多約 1 分鐘，給 120 秒
+          curl -fsS --max-time 120 --retry 2 --retry-delay 10 "$API_URL/api/health" -o /dev/null -w "HTTP %{http_code} in %{time_total}s\n"
