@@ -24,8 +24,8 @@ class NavFeedsController extends Controller
     {
         $re = "&quot;{$key}&quot;:{$id}[,&]";
         $sid = $this->ctx->siteId();
-        $c = Db::q('SELECT title, kind FROM contents WHERE site_id = ? AND deleted_at IS NULL AND body REGEXP ?', [$sid, $re]);
-        $t = Db::q('SELECT name FROM templates WHERE site_id = ? AND body REGEXP ?', [$sid, $re]);
+        $c = Db::q('SELECT title, kind FROM contents WHERE site_id = ? AND deleted_at IS NULL AND CAST(body AS CHAR) REGEXP ?', [$sid, $re]);
+        $t = Db::q('SELECT name FROM templates WHERE site_id = ? AND CAST(body AS CHAR) REGEXP ?', [$sid, $re]);
         return [...array_map(fn ($x) => "「{$x['name']}」", $t), ...array_map(fn ($x) => ($x['kind'] === 'page' ? '頁面' : '文章') . "「{$x['title']}」", $c)];
     }
 

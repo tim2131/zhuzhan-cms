@@ -139,7 +139,7 @@ class PublicController extends Controller
         $s = $this->siteOf($site);
         $kw = J::str($req->query('q'), 60);
         if ($kw === '') return ['items' => [], 'q' => ''];
-        $rows = Db::q("SELECT id, kind, title, slug, excerpt, url, body, published_at FROM contents WHERE site_id = ? AND kind IN ('page','post','link') AND visibility = 'publish' AND " . Content::LIVE_SQL . " AND (title LIKE ? OR excerpt LIKE ? OR body LIKE ?) ORDER BY kind = 'page' DESC, COALESCE(published_at, created_at) DESC LIMIT 30", [$s['id'], ...Content::liveParams(), J::like($kw), J::like($kw), J::like($kw)]);
+        $rows = Db::q("SELECT id, kind, title, slug, excerpt, url, body, published_at FROM contents WHERE site_id = ? AND kind IN ('page','post','link') AND visibility = 'publish' AND " . Content::LIVE_SQL . " AND (title LIKE ? OR excerpt LIKE ? OR CAST(body AS CHAR) LIKE ?) ORDER BY kind = 'page' DESC, COALESCE(published_at, created_at) DESC LIMIT 30", [$s['id'], ...Content::liveParams(), J::like($kw), J::like($kw), J::like($kw)]);
         $text = fn ($b) => trim(preg_replace('/\s+/u', ' ', preg_replace('/&[a-z#0-9]+;/i', ' ', preg_replace('/<[^>]+>/', ' ', J::arr($b, ['html' => ''])['html'] ?? ''))));
         return ['q' => $kw, 'items' => array_map(function ($r) use ($s, $text, $kw) {
             $t = $text($r['body']);

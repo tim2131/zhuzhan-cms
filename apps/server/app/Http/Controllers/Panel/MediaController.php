@@ -69,9 +69,9 @@ class MediaController extends Controller
             $needle = J::like("/api/media/{$mid}/file");
             $src = Db::val('SELECT src FROM media WHERE id = ?', [$mid]);
             $srcNeedle = $src ? J::like((string) $src) : $needle;
-            $rows = Db::q('SELECT title, kind FROM contents WHERE site_id = ? AND deleted_at IS NULL AND (featured_media_id = ? OR body LIKE ? OR body LIKE ?) LIMIT 20', [$sid, $mid, $needle, $srcNeedle]);
+            $rows = Db::q('SELECT title, kind FROM contents WHERE site_id = ? AND deleted_at IS NULL AND (featured_media_id = ? OR CAST(body AS CHAR) LIKE ? OR CAST(body AS CHAR) LIKE ?) LIMIT 20', [$sid, $mid, $needle, $srcNeedle]);
             $feeds = Db::q('SELECT f.title FROM feed_items i JOIN feeds f ON f.id = i.feed_id WHERE f.site_id = ? AND i.media_id = ?', [$sid, $mid]);
-            $tpl = Db::q('SELECT name FROM templates WHERE site_id = ? AND (body LIKE ? OR body LIKE ?)', [$sid, $needle, $srcNeedle]);
+            $tpl = Db::q('SELECT name FROM templates WHERE site_id = ? AND (CAST(body AS CHAR) LIKE ? OR CAST(body AS CHAR) LIKE ?)', [$sid, $needle, $srcNeedle]);
             $out[$mid] = [...array_map(fn ($x) => ($x['kind'] === 'page' ? '頁面' : '文章') . "「{$x['title']}」", $rows), ...array_map(fn ($x) => "橫幅「{$x['title']}」", $feeds), ...array_map(fn ($x) => "版面／模板「{$x['name']}」", $tpl)];
         }
         return $out;
