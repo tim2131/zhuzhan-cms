@@ -5,7 +5,7 @@ export interface Me {
   id: number; account: string; name: string; email: string; role: Role; roleLabel: string; mustChange: boolean; perms: string[]
   site: SiteBrief & { homePageId: number | null; theme: ThemeSettings }; homeSiteId: number; sites: SiteBrief[]; idleMinutes: number; pendingReviews: number
 }
-export interface Demo { password: string; accounts: readonly { role: string; account: string; name: string; title: string; hint: string }[]; sites: { code: string; name: string; isMain: boolean }[]; expiresAt: string }
+export interface Demo { password: string; accounts: readonly { role: string; account: string; name: string; title: string; hint: string }[]; sites: { code: string; name: string; isMain: boolean }[]; expiresAt: string | null; mode?: 'demo' | 'owner'; ownerLogin?: boolean }
 export interface Body { html: string; css: string }
 export interface ListItem {
   id: number; kind: 'page' | 'post' | 'link'; title: string; slug: string; status: ContentStatus; visibility: string; author: { id: number | null; name: string }

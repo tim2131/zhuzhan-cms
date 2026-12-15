@@ -439,3 +439,5 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .side-nav[data-up][data-down] { -webkit-mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(transparent, #000 28px, #000 calc(100% - 36px), transparent); }
 /* 後台頁尾 */
 .panel-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; text-align: center; }
+/* 正式資料（站長）：提示列改成品牌色，跟示範環境區分 */
+.demo-band.is-owner { background: var(--brand); }

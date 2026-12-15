@@ -22,6 +22,9 @@ use Illuminate\Http\Request;
  */
 class AuthController extends Controller
 {
+    /** 站長正式資料的 cookie 保存 400 天（瀏覽器上限），登出時清除 */
+    private const OWNER_COOKIE = 400 * 86400;
+
     /** 帳號不存在時也跑一次比對，回應時間一致（無法藉此判斷帳號是否存在） */
     private const DUMMY_HASH = '$2y$10$4t7CN7F8ReLvDJVI3DvZVOvRIsIy1hYhLzO9jMr5uQbXTyxRLJe9e';
 
@@ -52,12 +55,19 @@ class AuthController extends Controller
     {
         $ctx = $this->ctx;
         if (!$ctx->sandbox) { $ctx->sandbox = Sandbox::create(Ip::client($r)); $ctx->sandboxCreated = true; }
-        Cookies::set(Cookies::SANDBOX, $ctx->sandbox['id'], Sandbox::ttl());
+        $owner = !empty($ctx->sandbox['permanent']);
+        Cookies::set(Cookies::SANDBOX, $ctx->sandbox['id'], $owner ? self::OWNER_COOKIE : Sandbox::ttl());
         $csrf = Boot::issueCsrf($r);
         $sites = Db::q("SELECT code, name, is_main FROM sites WHERE sandbox_id = ? AND status = 'active' ORDER BY is_main DESC, id", [$ctx->sandbox['id']]);
+        $siteList = array_map(fn ($s) => ['code' => $s['code'], 'name' => $s['name'], 'isMain' => (bool) $s['is_main']], $sites);
         return [
             'csrf' => $csrf, 'me' => $this->me(), 'brand' => Shared::c('brand'),
-            'demo' => ['password' => Shared::c('demoPassword'), 'accounts' => Shared::c('demoAccounts'), 'sites' => array_map(fn ($s) => ['code' => $s['code'], 'name' => $s['name'], 'isMain' => (bool) $s['is_main']], $sites), 'expiresAt' => gmdate('Y-m-d\TH:i:s', $ctx->sandbox['lastSeen'] + Sandbox::ttl()) . '.000Z'],
+            // mode：demo＝訪客的示範資料（會到期清除）；owner＝站長的正式資料（永久保存，不提供示範帳號）
+            'mode' => $owner ? 'owner' : 'demo',
+            'ownerLogin' => strlen((string) config('zz.owner_password')) >= 12,
+            'demo' => $owner
+                ? ['password' => '', 'accounts' => [], 'sites' => $siteList, 'expiresAt' => null]
+                : ['password' => Shared::c('demoPassword'), 'accounts' => Shared::c('demoAccounts'), 'sites' => $siteList, 'expiresAt' => gmdate('Y-m-d\TH:i:s', $ctx->sandbox['lastSeen'] + Sandbox::ttl()) . '.000Z'],
         ];
     }
 
@@ -79,8 +89,19 @@ class AuthController extends Controller
         $code = $v->text('site', 40, '站台', false, null, 'main');
         $account = $v->text('account', 120, '帳號', true, '請輸入帳號');
         $password = $v->str('password', 200, '請輸入密碼', true, 1, '請輸入密碼');
+        $asOwner = ($this->in()['owner'] ?? false) === true;
         $v->done();
         $ctx = $this->ctx;
+        // 站長登入：改用正式資料（永久保存）；示範密碼在正式資料裡一律無效
+        if ($asOwner) {
+            $sb = Sandbox::owner();
+            if (!$sb) throw ApiError::bad('還沒有設定站長帳號（主機的環境變數 OWNER_PASSWORD）');
+            $ctx->sandbox = $sb;
+        } elseif (!empty($ctx->sandbox['permanent'])) {
+            // 在正式資料的瀏覽器改用示範帳號：換回一份新的示範資料
+            $ctx->sandbox = Sandbox::create(Ip::client(request()));
+            Cookies::set(Cookies::SANDBOX, $ctx->sandbox['id'], Sandbox::ttl());
+        }
         $site = Site::get($ctx->sbx(), null, $code ?: 'main');
         if (!$site || $site['status'] !== 'active') throw ApiError::bad('找不到這個站台，或站台已停用');
         $u = Db::one('SELECT * FROM users WHERE site_id = ? AND (account = ? OR email = ?)', [$site['id'], $account, strtolower($account)]);
@@ -111,10 +132,12 @@ class AuthController extends Controller
             Db::exec('DELETE FROM otp_codes WHERE user_id = ?', [$u['id']]);
             Db::exec('INSERT INTO otp_codes (user_id, code_hash, expires_at) VALUES (?, ?, ?)', [$u['id'], hash('sha256', $code6 . $u['id']), J::now(300)]);
             Cookies::set(Cookies::OTP, Jwt::sign(['sbx' => $ctx->sbx(), 'site' => $site['id'], 'purpose' => 'otp'], 300, (string) $u['id']), 300);
+            if ($asOwner) Cookies::set(Cookies::SANDBOX, $ctx->sbx(), self::OWNER_COOKIE);
             // 示範版不寄信，直接把驗證碼顯示在畫面上
             return ['otp' => true, 'email' => Shared::maskEmail($u['email']), 'demoCode' => $code6];
         }
         $this->startSession($u, $site['id']);
+        if ($asOwner) Cookies::set(Cookies::SANDBOX, $ctx->sbx(), self::OWNER_COOKIE);
         return ['otp' => false, 'mustChange' => $ctx->user['mustChange']];
     }
 
@@ -147,6 +170,8 @@ class AuthController extends Controller
     {
         if ($this->ctx->user) Audit::log('auth', !empty($this->in()['idle']) ? '閒置過久，自動登出' : '登出', $this->ctx->user['account']);
         Auth::clear();
+        // 站長登出：瀏覽器不再停在正式資料，下次進站是一份新的示範資料
+        if (!empty($this->ctx->sandbox['permanent'])) Cookies::clear(Cookies::SANDBOX);
         return ['ok' => true];
     }
 
@@ -187,6 +212,7 @@ class AuthController extends Controller
         $v->done();
         $ctx = $this->ctx;
         $u = Db::one('SELECT * FROM users WHERE id = ?', [$ctx->uid()]);
+        if (!empty($ctx->sandbox['permanent']) && ($o = Sandbox::ownerUser($ctx->sbx())) && (int) $o['id'] === (int) $u['id']) throw ApiError::bad('站長帳號的密碼以主機的環境變數 OWNER_PASSWORD 為準，請到主機設定修改');
         $home = Site::get($ctx->sbx(), (int) $u['site_id']);
         $rules = $home['settings']['users']['password'];
         $errors = [];

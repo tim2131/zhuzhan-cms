@@ -19,11 +19,56 @@ final class Sandbox
 
     public static function find(string $id): ?array
     {
-        $r = Db::one('SELECT id, last_seen_at FROM sandboxes WHERE id = ?', [$id]);
+        $r = Db::one('SELECT id, last_seen_at, permanent FROM sandboxes WHERE id = ?', [$id]);
         if (!$r) return null;
         $last = J::ts($r['last_seen_at']);
-        if (time() - $last > self::ttl()) return null;
-        return ['id' => $r['id'], 'lastSeen' => $last];
+        $permanent = (bool) $r['permanent'];
+        // 站長的正式資料不會到期
+        if (!$permanent && time() - $last > self::ttl()) return null;
+        return ['id' => $r['id'], 'lastSeen' => $last, 'permanent' => $permanent];
+    }
+
+    /**
+     * 正式模式（站長）的資料：一個永久保存的沙盒。第一次使用時從示範資料複製一份，
+     * 只保留一個最高管理者當站長帳號（帳號、密碼來自環境變數 OWNER_ACCOUNT／OWNER_PASSWORD），
+     * 其他示範帳號一律停用並換成隨機密碼——示範密碼是公開的，不能拿來登入正式資料。
+     * 密碼以環境變數為準：在主機上改了 OWNER_PASSWORD，下次登入時自動更新（其他裝置會登出）。
+     */
+    public static function owner(): ?array
+    {
+        $pw = (string) config('zz.owner_password');
+        if (strlen($pw) < 12) return null;
+        $account = trim((string) config('zz.owner_account')) ?: 'owner';
+        $r = Db::one('SELECT id, last_seen_at FROM sandboxes WHERE permanent = 1 ORDER BY created_at, id LIMIT 1');
+        if (!$r) {
+            $id = rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
+            Db::tx(function () use ($id, $account, $pw) {
+                Db::exec('INSERT INTO sandboxes (id, ip_hash, created_at, last_seen_at, permanent) VALUES (?, ?, ?, ?, 1)', [$id, str_repeat('0', 16), J::now(), J::now()]);
+                self::seed($id);
+                $main = (int) Db::val('SELECT id FROM sites WHERE sandbox_id = ? AND is_main = 1', [$id]);
+                $owner = Db::one("SELECT id FROM users WHERE site_id = ? AND role = 'super' ORDER BY id LIMIT 1", [$main]);
+                $cost = ['cost' => (int) config('zz.bcrypt_cost')];
+                foreach (Db::q('SELECT id FROM users WHERE sandbox_id = ?', [$id]) as $u) {
+                    if ($owner && (int) $u['id'] === (int) $owner['id']) continue;
+                    Db::exec("UPDATE users SET status = 'disabled', password_hash = ?, token_version = token_version + 1 WHERE id = ?", [password_hash(bin2hex(random_bytes(24)), PASSWORD_BCRYPT, $cost), $u['id']]);
+                }
+                if ($owner) Db::exec("UPDATE users SET account = ?, name = '站長', password_hash = ?, status = 'active', must_change_password = 0, failed_count = 0, locked_until = NULL, expires_at = NULL, password_changed_at = ? WHERE id = ?", [$account, password_hash($pw, PASSWORD_BCRYPT, $cost), J::now(), $owner['id']]);
+            });
+            $r = ['id' => $id, 'last_seen_at' => J::now()];
+        }
+        // 帳號名稱與密碼以環境變數為準
+        $u = self::ownerUser($r['id']);
+        if ($u) {
+            if ($u['account'] !== $account && !Db::one('SELECT id FROM users WHERE site_id = ? AND account = ? AND id <> ?', [$u['site_id'], $account, $u['id']])) Db::exec('UPDATE users SET account = ? WHERE id = ?', [$account, $u['id']]);
+            if (!password_verify($pw, $u['password_hash'])) Db::exec('UPDATE users SET password_hash = ?, password_changed_at = ?, token_version = token_version + 1, failed_count = 0, locked_until = NULL WHERE id = ?', [password_hash($pw, PASSWORD_BCRYPT, ['cost' => (int) config('zz.bcrypt_cost')]), J::now(), $u['id']]);
+        }
+        return ['id' => $r['id'], 'lastSeen' => J::ts($r['last_seen_at']), 'permanent' => true];
+    }
+
+    /** 正式資料裡的站長帳號：主站台第一個最高管理者 */
+    public static function ownerUser(string $sbx): ?array
+    {
+        return Db::one("SELECT u.* FROM users u JOIN sites s ON s.id = u.site_id WHERE s.sandbox_id = ? AND s.is_main = 1 AND u.role = 'super' ORDER BY u.id LIMIT 1", [$sbx]);
     }
 
     public static function touch(string $id): void
@@ -36,9 +81,11 @@ final class Sandbox
         // 順便清理過期的沙盒（約每 20 次建立清一次），沒有排程器的免費主機也不會越堆越多
         if (random_int(1, 20) === 1) self::purge();
         $max = (int) config('zz.max_sandboxes');
-        if ((int) Db::val('SELECT COUNT(*) FROM sandboxes') >= $max) {
+        if ((int) Db::val('SELECT COUNT(*) FROM sandboxes WHERE permanent = 0') >= $max) {
             self::purge();
-            if ((int) Db::val('SELECT COUNT(*) FROM sandboxes') >= $max) throw new ApiError(503, '目前示範人數較多，請稍後再試', 'BUSY');
+            // 還是滿的：清掉最久沒用的示範資料，新訪客永遠進得來（站長的正式資料不受影響）
+            $over = (int) Db::val('SELECT COUNT(*) FROM sandboxes WHERE permanent = 0') - $max + 1;
+            if ($over > 0) foreach (Db::q('SELECT id FROM sandboxes WHERE permanent = 0 ORDER BY last_seen_at LIMIT ' . min(50, $over)) as $old) Db::exec('DELETE FROM sandboxes WHERE id = ? AND permanent = 0', [$old['id']]);
         }
         $id = rtrim(strtr(base64_encode(random_bytes(16)), '+/', '-_'), '=');
         // 只存雜湊後的 IP（A.8.11 資料遮罩）
@@ -48,12 +95,13 @@ final class Sandbox
             self::seed($id);
         });
         Db::exec("INSERT INTO counters (k, n) VALUES ('visits', 1) ON DUPLICATE KEY UPDATE n = n + 1");
-        return ['id' => $id, 'lastSeen' => time()];
+        return ['id' => $id, 'lastSeen' => time(), 'permanent' => false];
     }
 
     /** 重設示範資料：刪掉站台（其餘資料表依外鍵連帶刪除）與修訂版本，再重新複製 */
     public static function reset(string $id): void
     {
+        if ((int) Db::val('SELECT permanent FROM sandboxes WHERE id = ?', [$id]) === 1) throw ApiError::forbidden('正式資料不能重設');
         Db::tx(function () use ($id) {
             Db::exec('DELETE FROM revisions WHERE sandbox_id = ?', [$id]);
             Db::exec('DELETE FROM sites WHERE sandbox_id = ?', [$id]);
@@ -63,7 +111,7 @@ final class Sandbox
 
     public static function purge(): int
     {
-        return Db::exec('DELETE FROM sandboxes WHERE last_seen_at < ?', [J::now(-self::ttl())]);
+        return Db::exec('DELETE FROM sandboxes WHERE permanent = 0 AND last_seen_at < ?', [J::now(-self::ttl())]);
     }
 
     /* ------------------------------------------------------------ 複製快照 */

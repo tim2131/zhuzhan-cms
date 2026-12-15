@@ -10,6 +10,9 @@ return [
     'client_ip_headers' => array_values(array_filter(array_map(fn ($s) => strtolower(trim($s)), explode(',', (string) env('CLIENT_IP_HEADER', ''))))),
     // 前端（Vercel）轉送 /api 時帶的共用密鑰：只有帶對密鑰的請求，才相信它提供的訪客 IP
     'edge_secret' => env('EDGE_SECRET', ''),
+    // 正式模式（站長）：設了 OWNER_PASSWORD（至少 12 字元）才會啟用；資料永久保存，訪客的示範資料改不到
+    'owner_password' => (string) env('OWNER_PASSWORD', ''),
+    'owner_account' => (string) env('OWNER_ACCOUNT', 'owner'),
     'bcrypt_cost' => (int) env('BCRYPT_COST', 10),
     'display_timezone' => env('DISPLAY_TIMEZONE', 'Asia/Taipei'),
 ];

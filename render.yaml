@@ -32,7 +32,12 @@ services:
         sync: false
       - key: DB_PASSWORD
         sync: false
+      # 站長登入（正式資料、永久保存）：在 Render 介面按 Generate 產生，或自己填 12 字元以上的密碼
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: OWNER_ACCOUNT
+        value: owner
       - key: SANDBOX_TTL_HOURS
-        value: "24"
+        value: "720"
       - key: MAX_SANDBOXES
         value: "300"

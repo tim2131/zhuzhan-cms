@@ -107,10 +107,14 @@ export default function PanelLayout() {
 
   return (
     <CrumbCtx.Provider value={setCrumbs}>
-      <div className="demo-band">
-        <span>作品集示範環境：資料只屬於你這個瀏覽器，{demo ? new Date(demo.expiresAt).toLocaleString('zh-TW', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '24 小時'} 後自動清除</span>
-        <button type="button" onClick={resetDemo}>重設示範資料</button>
-      </div>
+      {demo?.mode === 'owner' ? (
+        <div className="demo-band is-owner"><span>正式資料：所有修改都會永久保存，訪客的示範資料不會影響這裡。</span></div>
+      ) : (
+        <div className="demo-band">
+          <span>作品集示範環境：資料只屬於你這個瀏覽器，{demo?.expiresAt ? new Date(demo.expiresAt).toLocaleString('zh-TW', { hour12: false, month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '一段時間'} 後自動清除</span>
+          <button type="button" onClick={resetDemo}>重設示範資料</button>
+        </div>
+      )}
       <div className={`shell${mini ? ' is-mini' : ''}${drawer ? ' is-drawer' : ''}`}>
         <aside className="side" aria-label="後台選單">
           <div className="side-brand"><Logo className="logo" /><div><b>築站</b><br /><small>ZHUZHAN CMS</small></div></div>

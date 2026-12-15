@@ -6,7 +6,7 @@ import type { Demo, Me } from './types'
 
 interface SessionCtx { me: Me | null; demo: Demo | null; ready: boolean; error: string | null; refresh: () => Promise<Me | null>; can: (...p: Permission[]) => boolean }
 const Ctx = createContext<SessionCtx>(null!)
-let inflight: Promise<{ csrf: string; me: Me | null; demo: Demo }> | null = null
+let inflight: Promise<{ csrf: string; me: Me | null; demo: Demo; mode?: 'demo' | 'owner'; ownerLogin?: boolean }> | null = null
 export const useSession = () => useContext(Ctx)
 
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -17,9 +17,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       // 同時多個請求共用同一次（第一次進站才不會建立兩份示範環境）
-      inflight ??= api.get<{ csrf: string; me: Me | null; demo: Demo }>('/session').finally(() => { setTimeout(() => { inflight = null }, 0) })
+      inflight ??= api.get<{ csrf: string; me: Me | null; demo: Demo; mode?: 'demo' | 'owner'; ownerLogin?: boolean }>('/session').finally(() => { setTimeout(() => { inflight = null }, 0) })
       const s = await inflight
-      setCsrf(s.csrf); setMe(s.me); setDemo(s.demo); setError(null)
+      setCsrf(s.csrf); setMe(s.me); setDemo({ ...s.demo, mode: s.mode ?? 'demo', ownerLogin: !!s.ownerLogin }); setError(null)
       return s.me
     } catch (e) {
       setError(e instanceof Error ? e.message : '無法連線'); return null

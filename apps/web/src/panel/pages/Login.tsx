@@ -4,7 +4,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { ArrowRight, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react'
 import { api, ApiError } from '../../lib/api'
 import { useSession } from '../../lib/session'
-import { Button, Field, invalid } from '../../ui/ui'
+import { Button, Field, invalid, Seg } from '../../ui/ui'
 import { Logo } from '../brand'
 
 const safeNext = (n: string | null) => (n && /^\/panel(\/|$)/.test(n) && !n.startsWith('//') && n !== '/panel/login' ? n : '/panel')
@@ -20,6 +20,8 @@ export default function Login() {
   const [err, setErr] = useState<{ msg: string; fields: Record<string, string> } | null>(null)
   const [otp, setOtp] = useState<{ email: string; demoCode: string } | null>(null)
   const [code, setCode] = useState('')
+  // 站長登入：用正式資料（永久保存）的站長帳號；示範帳號的資料會到期清除
+  const [owner, setOwner] = useState(false)
   useEffect(() => { document.title = '登入｜築站' }, [])
   if (!ready) return null
   if (me && !otp) return <Navigate to={me.mustChange ? '/panel/profile?force=1' : safeNext(sp.get('next'))} replace />
@@ -32,7 +34,7 @@ export default function Login() {
     if (!pw) fields.password = '請輸入密碼'
     if (Object.keys(fields).length) { setErr({ msg: Object.values(fields).join('；'), fields }); return }
     try {
-      const r = await api.post<{ otp: boolean; email?: string; demoCode?: string; mustChange?: boolean }>('/auth/login', { site, account: acc, password: pw })
+      const r = await api.post<{ otp: boolean; email?: string; demoCode?: string; mustChange?: boolean }>('/auth/login', owner ? { site, account: acc, password: pw, owner: true } : { site, account: acc, password: pw })
       if (r.otp) { setOtp({ email: r.email!, demoCode: r.demoCode! }); return }
       await done(!!r.mustChange)
     } catch (e) { setErr({ msg: e instanceof ApiError ? e.message : '登入失敗', fields: e instanceof ApiError ? e.fields : {} }) }
@@ -55,7 +57,8 @@ export default function Login() {
       <div className="auth-form">
         <div className="auth-card">
           {!otp ? (<>
-            <div><h2>登入後台</h2><p className="muted" style={{ marginTop: 4 }}>這是作品集示範，可以直接用下方的示範帳號登入。</p></div>
+            <div><h2>登入後台</h2><p className="muted" style={{ marginTop: 4 }}>{owner ? '用站長帳號登入，修改的內容會永久保存。' : '這是作品集示範，可以直接用下方的示範帳號登入。'}</p></div>
+            {demo?.ownerLogin && <Seg label="登入方式" value={owner ? 'owner' : 'demo'} onChange={(v) => { setOwner(v === 'owner'); setErr(null); setAccount(''); setPassword('') }} options={[{ value: 'demo', label: '示範帳號' }, { value: 'owner', label: '站長登入（正式資料）' }]} />}
             {notice && <div className="notice"><Info />{notice}</div>}
             {err && <div className="notice danger" role="alert"><Info />{err.msg}</div>}
             <form className="stack" onSubmit={(e) => { e.preventDefault(); void submit() }} noValidate>
@@ -75,7 +78,7 @@ export default function Login() {
               </Field>
               <Button type="submit" variant="primary" size="lg" block onClick={() => submit()}>登入</Button>
             </form>
-            {site === 'main' && demo && (
+            {!owner && site === 'main' && demo && demo.accounts.length > 0 && (
               <div>
                 <div className="section-title">示範帳號（密碼都是 <span className="mono">{demo.password}</span>）</div>
                 <div className="demo-accounts">
@@ -89,7 +92,7 @@ export default function Login() {
                 </div>
               </div>
             )}
-            {site !== 'main' && demo && <div className="notice"><Info />這個站台的管理者帳號：{site}-info，密碼同上。</div>}
+            {!owner && site !== 'main' && demo && demo.accounts.length > 0 && <div className="notice"><Info />這個站台的管理者帳號：{site}-info，密碼同上。</div>}
           </>) : (<>
             <div><div className="icon-wrap" style={{ width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--brand-soft)', color: 'var(--brand)', marginBottom: 12 }}><ShieldCheck /></div><h2>兩步驟驗證</h2><p className="muted" style={{ marginTop: 4 }}>驗證碼已寄到 {otp.email}，5 分鐘內有效。</p></div>
             <div className="notice"><Info /><span>示範版不寄信，驗證碼是 <b className="mono" style={{ letterSpacing: '.2em' }}>{otp.demoCode}</b></span></div>
