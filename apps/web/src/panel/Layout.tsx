@@ -82,6 +82,16 @@ export default function PanelLayout() {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [])
 
+  // 側欄選單比畫面高時可以滾動，但不顯示第二條捲軸；上下還有項目時用淡出提示
+  const sideNav = useRef<HTMLElement>(null)
+  const [edge, setEdge] = useState({ up: false, down: false })
+  useEffect(() => {
+    const el = sideNav.current; if (!el) return
+    const upd = () => setEdge({ up: el.scrollTop > 2, down: el.scrollTop + el.clientHeight < el.scrollHeight - 2 })
+    upd(); el.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd)
+    const ro = new ResizeObserver(upd); ro.observe(el)
+    return () => { el.removeEventListener('scroll', upd); removeEventListener('resize', upd); ro.disconnect() }
+  }, [!!me]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!me) return null
   const visible = (i: NavDef) => (!i.perm || can(...i.perm)) && (!i.mainOnly || me.site.isMain)
   const switchSite = async (id: number) => {
@@ -124,7 +134,7 @@ export default function PanelLayout() {
           ) : (
             <div className="site-switch" style={{ cursor: 'default' }}><SiteMark code={me.site.code} /><span className="meta" style={{ minWidth: 0 }}><span className="t truncate" style={{ display: 'block' }}>{me.site.name}</span><span className="s">{me.site.isMain ? '主站台' : '子站台'}</span></span></div>
           )}
-          <nav className="side-nav">
+          <nav className="side-nav" ref={sideNav} data-up={edge.up || undefined} data-down={edge.down || undefined}>
             {GROUPS.map((g) => {
               const items = g.items.filter(visible)
               if (!items.length) return null
@@ -182,6 +192,7 @@ export default function PanelLayout() {
             </Menu>
           </header>
           <main className="content" id="main" key={me.site.id}><Outlet /></main>
+          <footer className="panel-foot"><span>築站 ZHUZHAN CMS</span><span>作品集示範網站：單位、人物與資料皆為虛構</span><span>© {new Date().getFullYear()}</span></footer>
         </div>
       </div>
       {cmdk && <CommandK onClose={() => setCmdk(false)} visible={visible} />}
