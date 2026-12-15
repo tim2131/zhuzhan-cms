@@ -234,7 +234,7 @@
 .zz-anim[data-zz-motion='slide-left'] { opacity: 0; transform: translateX(40px); }
 .zz-anim[data-zz-motion='slide-right'] { opacity: 0; transform: translateX(-40px); }
 .zz-anim.is-in { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) { .zz-anim { opacity: 1 !important; transform: none !important; transition: none !important; } .zz-marquee-run { animation: none; padding-left: 0; flex-wrap: wrap; white-space: normal; } .zz-banner-track { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { .zz-anim { opacity: 1 !important; transform: none !important; transition: none !important; } .zz-marquee-run { animation: none; padding-left: 0; } .zz-marquee-view { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 92%, transparent); } .zz-banner-track { scroll-behavior: auto; } }
 
 /* 內容頁 */
 .zz-page-title { padding-block: clamp(28px, 5vw, 56px) clamp(8px, 2vw, 16px); }
