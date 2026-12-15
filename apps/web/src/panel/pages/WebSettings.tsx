@@ -51,7 +51,7 @@ export default function WebSettings() {
           <section className="card" id="brand"><div className="card-h"><h2>品牌識別</h2></div><div className="card-b stack">
             <ImageSlot label="網站 Logo" help="導覽列的品牌標誌設為「圖片」時顯示（導覽列可另選圖片）。建議透明背景的 PNG，高度 80px 以上。" src={img.logo} set={!!s.logo} wide onPick={() => setPick('logo')} onClear={() => { set({ logo: null }); setImg({ ...img, logo: null }) }} />
             <ImageSlot label="網站圖示（favicon）" help="顯示在瀏覽器分頁、書籤與手機主畫面。正方形 PNG，建議 512×512。" src={img.favicon} set={!!s.favicon} onPick={() => setPick('favicon')} onClear={() => { set({ favicon: null }); setImg({ ...img, favicon: null }) }}>
-              <div className="tab-preview" aria-hidden><span className="tab-ico">{img.favicon ? <img src={img.favicon} alt="" /> : <img src="/favicon.svg" alt="" />}</span><span className="tab-t">{s.siteName || me!.site.name}</span><X /></div>
+              <div className="tab-preview" aria-hidden><span className="tab-ico">{img.favicon ? <img src={img.favicon} alt="" /> : <img src="/favicon.svg?v=2" alt="" />}</span><span className="tab-t">{s.siteName || me!.site.name}</span><X /></div>
             </ImageSlot>
           </div></section>
           <section className="card"><div className="card-h"><h2>分享</h2></div><div className="card-b">

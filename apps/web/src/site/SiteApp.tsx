@@ -85,7 +85,7 @@ export function Shell({ site, children, banner }: { site: SiteInfo; children: Re
   )
 }
 
-const DEFAULT_ICON = { src: '/favicon.svg', mime: 'image/svg+xml' }
+const DEFAULT_ICON = { src: '/favicon.svg?v=2', mime: 'image/svg+xml' }
 function setFavicon(icon: SiteInfo['favicon']) {
   const i = icon ?? DEFAULT_ICON
   for (const rel of ['icon', 'apple-touch-icon']) {
