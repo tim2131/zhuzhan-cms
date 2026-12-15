@@ -117,7 +117,9 @@
 
 /* 頁首、導覽列 */
 .zz-topbar { background: var(--zz-text); color: #fff; font-size: .85em; }
-.zz-topbar .zz-container { display: flex; justify-content: space-between; align-items: center; height: 36px; gap: 12px; }
+.zz-topbar .zz-container { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; min-height: 36px; padding-block: 6px; gap: 2px 16px; }
+.zz-topbar .zz-container > * { white-space: nowrap; }
+@media (max-width: 600px) { .zz-topbar .zz-container { justify-content: center; } }
 .zz-topbar a { color: #fff !important; }
 .zz-nav { background: var(--zz-bg); border-bottom: 1px solid var(--zz-border); z-index: 40; }
 .zz-nav.is-sticky { position: sticky; top: 0; }

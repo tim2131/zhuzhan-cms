@@ -1,7 +1,7 @@
 // 登入：站台、帳號密碼、兩步驟驗證；登入後回到原本要開的頁面（只接受本站網址）
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
-import { ArrowRight, Eye, EyeOff, Info, ShieldCheck } from 'lucide-react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { ArrowRight, Eye, EyeOff, Globe, Info, ShieldCheck } from 'lucide-react'
 import { api, ApiError } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import { Button, Field, invalid, Seg } from '../../ui/ui'
@@ -47,9 +47,13 @@ export default function Login() {
   const notice = sp.get('expired') ? '登入已過期，請重新登入，登入後會回到原本的頁面' : sp.get('idle') ? '閒置太久，已自動登出。重新登入後會回到原本的頁面' : sp.get('next') ? '請先登入' : null
 
   return (
+    <div className="auth-page">
+    <header className="auth-top">
+      <Link to="/panel/login" className="auth-brand" aria-label="築站 ZHUZHAN CMS"><Logo className="logo" /><span><b>築站</b><small>ZHUZHAN CMS</small></span></Link>
+      <a className="btn btn-ghost btn-sm" href="/"><Globe /><span>回到前台網站</span></a>
+    </header>
     <div className="auth">
       <div className="auth-art">
-        <div className="row" style={{ gap: 10 }}><Logo size={34} inverse /><div><b style={{ fontSize: 18 }}>築站</b><div style={{ fontSize: 11, letterSpacing: '.12em', opacity: .7 }}>ZHUZHAN CMS</div></div></div>
         <Blocks />
         <h1>一個後台，<br />什麼網站都蓋得出來</h1>
         <p>美術館、表演廳、選物店，三個風格完全不同的示範網站，都是用同一個後台拖拉做出來的。</p>
@@ -107,6 +111,8 @@ export default function Login() {
           </>)}
         </div>
       </div>
+    </div>
+    <footer className="panel-foot"><span>築站 ZHUZHAN CMS</span><span>作品集示範網站：單位、人物與資料皆為虛構</span><span>© {new Date().getFullYear()}</span></footer>
     </div>
   )
 }

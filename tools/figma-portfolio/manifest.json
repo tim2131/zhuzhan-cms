@@ -1,0 +1,9 @@
+{
+  "name": "築站 作品集整備",
+  "id": "zhuzhan-cms-portfolio",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "networkAccess": { "allowedDomains": ["none"] }
+}

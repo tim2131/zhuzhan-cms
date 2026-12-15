@@ -1,0 +1,23 @@
+<style>
+body{font:13px/1.6 "Noto Sans TC",sans-serif;margin:0;padding:16px;color:#1D201E}
+h3{margin:0 0 4px;font-size:15px}
+p{margin:0 0 12px;color:#575C58}
+button{width:100%;padding:11px;border:0;border-radius:22px;background:#DD4B39;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+button:disabled{opacity:.5}
+#log{margin-top:14px;background:#2F3845;color:#E9EAD8;border-radius:8px;padding:10px 12px;font:12px/1.7 ui-monospace,monospace;white-space:pre-wrap;height:270px;overflow:auto}
+</style>
+<h3>築站 作品集整備</h3>
+<p id="info">讀取中…</p>
+<button id="go">執行</button>
+<div id="log">準備好了。</div>
+<script>
+onmessage = e => {
+  const m = e.data.pluginMessage; if (!m) return
+  if (m.type === 'file') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([m.text !== undefined ? m.text : m.bytes], { type: m.mime || 'image/png' })); a.download = m.name; document.body.appendChild(a); a.click(); a.remove() }
+  if (m.type === 'collect') { window.__B = window.__B || {}; let bin = ''; const u = m.bytes; for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); window.__B[m.name] = btoa(bin) }
+  if (m.type === 'flush') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(window.__B || {})], { type: 'application/json' })); a.download = m.name; document.body.appendChild(a); a.click(); a.remove(); window.__B = {} }
+  if (m.type === 'info') document.getElementById('info').textContent = '這一批：' + m.text
+  if (m.type === 'log') { const l = document.getElementById('log'); l.textContent = m.text; l.scrollTop = l.scrollHeight; if (/完成。$/.test(m.text)) document.getElementById('go').disabled = false }
+}
+document.getElementById('go').onclick = () => { document.getElementById('go').disabled = true; document.getElementById('log').textContent = '執行中…'; parent.postMessage({ pluginMessage: { type: 'run' } }, '*') }
+</script>

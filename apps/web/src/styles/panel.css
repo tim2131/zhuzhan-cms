@@ -448,3 +448,20 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
   .side-nav { flex: none; overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
   .side-foot { flex: none; }
 }
+
+/* 登入頁也有頁首與頁尾，和後台一致 */
+.auth-page { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); }
+.auth-top { position: sticky; top: 0; z-index: 20; height: var(--top-h); flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid var(--line); }
+.auth-brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none !important; }
+.auth-brand .logo { height: 30px; width: auto; }
+.auth-brand b { display: block; font-size: 16px; line-height: 1.2; letter-spacing: .02em; }
+.auth-brand small { display: block; color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .08em; }
+.auth-page .auth { flex: 1; min-height: 0; }
+.auth-page .auth-art { justify-content: center; }
+@media (max-width: 860px) { .auth-top { padding: 0 12px; } }
+.auth-page .auth-art h1 { margin-top: 40px; }
+
+/* 提示框：文字與連結在同一段裡自然換行（原本 flex 會把文字、連結拆成好幾欄，手機上擠成一條一條） */
+.notice { display: block; position: relative; line-height: 1.6; }
+.notice:has(> svg:first-child) { padding-left: 42px; }
+.notice > svg:first-child { position: absolute; left: 14px; top: 13px; margin: 0; }
