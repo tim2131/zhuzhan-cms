@@ -138,9 +138,14 @@ function buildText(n, parentL) {
   return t
 }
 function chevron() {
-  // DEMO：select 背景圖 16×8、距右 10px，整頁再縮 0.75
-  const v = figma.createNodeFromSvg('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="8" viewBox="0 0 20 10"><path d="M2 2l8 6 8-6" fill="none" stroke="#212529" stroke-width="2.4" stroke-linecap="round"/></svg>')
+  // 後台下拉選單的箭頭：16×16、灰色線條，距右 10px
+  const v = figma.createNodeFromSvg('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="#6f7076" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
   v.name = '下拉箭頭'
+  return v
+}
+function calendar(c) {
+  const v = figma.createNodeFromSvg('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="' + c + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>')
+  v.name = '日曆圖示'
   return v
 }
 function buildControl(f, n) {
@@ -181,8 +186,9 @@ function buildControl(f, n) {
     const v = chevron(); f.appendChild(v)
     v.layoutPositioning = 'ABSOLUTE'
     // 量 DEMO 截圖：箭頭（16×8 背景圖）右緣距框右邊約 14px
-    v.x = Math.round((n.w - 30) * 10) / 10; v.y = Math.round((n.h - 8) / 2 * 10) / 10
+    v.x = Math.round((n.w - 26) * 10) / 10; v.y = Math.round((n.h - 16) / 2 * 10) / 10
   }
+  if (n.dt) { const v = calendar('#1c1d1f'); f.appendChild(v) }
   if (n.dis) f.opacity = 0.75
 }
 let IXMAP = {}, IXSKIP = null
@@ -209,6 +215,7 @@ function build(n, parentL) {
       if (Math.abs(v.height - n.h) > 0.5 || Math.abs(v.width - n.w) > 0.5) v.resize(Math.max(0.01, n.w), Math.max(0.01, n.h))
       v.clipsContent = true
     } catch (e) {}
+    if (n.o !== undefined) v.opacity = n.o
     return v
   }
   if (n.k === 'skip' || n.k === 'img') return null

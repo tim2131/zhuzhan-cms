@@ -75,10 +75,35 @@ async function inlineImages(frame) {
       while (lo < hi) { const m = (lo + hi + 1) >> 1; el.textContent = full.slice(0, m) + '…'; if (el.scrollHeight <= el.clientHeight + 1) lo = m; else hi = m - 1 }
       el.textContent = full.slice(0, lo).trimEnd() + '…'
     }
+    // 原圖（JPEG／PNG）直接用原始檔案：Figma 的「填滿／符合」就是 object-fit 的 cover／contain，同一張圖在各頁、各尺寸共用一份
+    const ORIG = (window.__orig ||= {})
+    const original = async (url) => {
+      if (url in ORIG) return ORIG[url]
+      let out = null
+      try {
+        const res = await fetch(url); const type = res.headers.get('content-type') || ''
+        if (res.ok && /image\/(jpeg|png|gif)/.test(type)) {
+          const blob = await res.blob()
+          if (blob.size < 3e6) out = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(blob) })
+        }
+      } catch (e) {}
+      ORIG[url] = out
+      return out
+    }
+    const centered = (pos) => !pos || /^(50% 50%|center( center)?)$/.test(pos.trim())
     for (const img of document.querySelectorAll('img')) {
       try {
         if (!img.complete || !img.naturalWidth) await new Promise((r) => { img.onload = r; img.onerror = r; setTimeout(r, 4000) })
         const r = img.getBoundingClientRect(); if (!r.width || !img.naturalWidth) continue
+        {
+          const cs = getComputedStyle(img), fit = cs.objectFit
+          const sameAspect = Math.abs(img.naturalWidth / img.naturalHeight - r.width / r.height) < 0.02
+          const src = img.currentSrc || img.src
+          if (!src.startsWith('data:') && ((fit === 'cover' && centered(cs.objectPosition)) || fit === 'contain' || sameAspect)) {
+            const uri = await original(src)
+            if (uri) { img.removeAttribute('srcset'); img.src = uri; img.style.objectFit = fit === 'contain' ? 'contain' : 'cover'; await new Promise((res) => (img.complete ? res() : (img.onload = res))); continue }
+          }
+        }
         const scale = Math.min(2, 2400 / r.width)
         const c = document.createElement('canvas'); c.width = Math.round(r.width * scale); c.height = Math.round(r.height * scale)
         const g = c.getContext('2d')
@@ -100,21 +125,49 @@ async function inlineImages(frame) {
     // CSS 背景圖（url）：換成一張真的圖片放在最底層
     for (const el of document.querySelectorAll('body *')) {
       const bi = getComputedStyle(el).backgroundImage
-      if (!bi || bi.indexOf('url(') < 0 || el.dataset.bgdone) continue
+      if (!bi || bi.indexOf('url(') < 0 || el.dataset.bgdone || el.matches('input, select, textarea')) continue
       const m = bi.match(/url\(["']?([^"')]+)["']?\)/); if (!m) continue
       const r = el.getBoundingClientRect(); if (r.width < 8 || r.height < 8) continue
       const im = new Image(); im.crossOrigin = 'anonymous'; im.src = m[1]
       await new Promise((res) => { im.onload = res; im.onerror = res; setTimeout(res, 4000) })
       if (!im.naturalWidth) continue
       const cs = getComputedStyle(el)
+      if ((cs.backgroundSize === 'cover' || cs.backgroundSize === 'contain') && centered(cs.backgroundPosition) && cs.backgroundRepeat !== 'repeat') {
+        const uri = await original(im.src)
+        if (uri) {
+          const img = document.createElement('img'); img.src = uri; img.alt = ''; img.dataset.fname = '背景圖'
+          img.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;object-fit:${cs.backgroundSize};z-index:-1;pointer-events:none;border-radius:inherit`
+          if (cs.position === 'static') el.style.position = 'relative'
+          el.style.isolation = 'isolate'; el.style.backgroundImage = 'none'; el.dataset.bgdone = '1'
+          el.insertBefore(img, el.firstChild)
+          await new Promise((res) => (img.complete ? res() : (img.onload = res)))
+          continue
+        }
+      }
+      // 一般背景圖（小圖示、花紋、不置中的圖）：照 background-size／position／repeat 畫在透明底上
       const c = document.createElement('canvas'); const sc = Math.min(2, 2400 / r.width); c.width = Math.round(r.width * sc); c.height = Math.round(r.height * sc)
       const g = c.getContext('2d'); const nw = im.naturalWidth, nh = im.naturalHeight
-      const size = cs.backgroundSize
-      const k = size === 'contain' ? Math.min(c.width / nw, c.height / nh) : Math.max(c.width / nw, c.height / nh)
-      const dw = nw * k, dh = nh * k
-      const pos = (cs.backgroundPosition || '50% 50%').split(' ').map((v) => (/%$/.test(v) ? parseFloat(v) / 100 : 0.5))
-      try { g.drawImage(im, (c.width - dw) * pos[0], (c.height - dh) * (pos[1] ?? 0.5), dw, dh) } catch (e) { continue }
-      let url; try { url = c.toDataURL('image/jpeg', 0.86) } catch (e) { continue }
+      const W = r.width, H = r.height
+      const sz = (cs.backgroundSize || 'auto').split(' ')
+      let dw, dh
+      if (sz[0] === 'cover' || sz[0] === 'contain') { const k = sz[0] === 'cover' ? Math.max(W / nw, H / nh) : Math.min(W / nw, H / nh); dw = nw * k; dh = nh * k }
+      else {
+        const one = (v, full) => (v === 'auto' || v === undefined ? null : /%$/.test(v) ? parseFloat(v) / 100 * full : parseFloat(v))
+        dw = one(sz[0], W); dh = one(sz[1], H)
+        if (dw == null && dh == null) { dw = nw; dh = nh } else if (dw == null) dw = nw * dh / nh; else if (dh == null) dh = nh * dw / nw
+      }
+      const ps = (cs.backgroundPosition || '0% 0%').split(' ')
+      const at = (v, free) => (/%$/.test(v) ? parseFloat(v) / 100 * free : parseFloat(v) || 0)
+      const x0 = at(ps[0] || '0%', W - dw), y0 = at(ps[1] || '50%', H - dh)
+      const rep = cs.backgroundRepeat || 'repeat'
+      const rx = /^(repeat|repeat-x|round|space)/.test(rep), ry = /^(repeat|repeat-y|round|space)( |$)/.test(rep) || rep === 'repeat'
+      try {
+        g.scale(sc, sc)
+        const xs = rx ? (() => { const a = []; for (let x = x0 - Math.ceil(x0 / dw) * dw; x < W; x += dw) a.push(x); return a })() : [x0]
+        const ys = ry ? (() => { const a = []; for (let y = y0 - Math.ceil(y0 / dh) * dh; y < H; y += dh) a.push(y); return a })() : [y0]
+        for (const x of xs) for (const y of ys) g.drawImage(im, x, y, dw, dh)
+      } catch (e) { continue }
+      let url; try { url = c.toDataURL(sz[0] === 'cover' ? 'image/jpeg' : 'image/png', 0.86) } catch (e) { continue }
       const img = document.createElement('img'); img.src = url; img.alt = ''; img.dataset.fname = '背景圖'
       img.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;z-index:-1;pointer-events:none;border-radius:inherit`
       if (cs.position === 'static') el.style.position = 'relative'
@@ -182,7 +235,7 @@ function attachFrames(n, frames) {
 }
 
 ;(async () => {
-  const b = await chromium.launch()
+  const b = await chromium.launch({ args: ['--lang=zh-TW'], env: { ...process.env, LANG: 'zh_TW.UTF-8', LANGUAGE: 'zh_TW' } })
   for (const role of roles) for (const dv of devs) {
     const list = STATES.filter((s) => s.role === role && (!only || only.includes(s.id)) && (!s.devs || s.devs.includes(dv)))
     if (!list.length) continue

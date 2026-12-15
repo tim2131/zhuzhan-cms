@@ -82,7 +82,7 @@ window.__X = (function () {
         if (!/pre/.test(cs.whiteSpace)) s = s.replace(/[ \t\n\r\f]+/g, ' ')
         if (s) out.push({ s: deid(s), f: font(cs) })
       } else if (k.nodeType === 1) {
-        if (k.tagName === 'BR') out.push({ s: '\n', f: font(getComputedStyle(el)) })
+        if (k.tagName === 'BR') out.push({ s: '\n', f: font(getComputedStyle(k.parentElement)) })
         else if (vis(k) || getComputedStyle(k).display === 'inline') segs(k, out)
       }
     }
@@ -170,7 +170,12 @@ window.__X = (function () {
     let s = c.outerHTML.replace(/currentColor/g, cs.color)
     if (!/fill=/.test(c.outerHTML.slice(0, 200)) && cs.fill && cs.fill !== 'rgb(0, 0, 0)') s = s.replace('<svg', '<svg fill="' + cs.fill + '"')
     if (cs.stroke && cs.stroke !== 'none' && !/stroke=/.test(c.outerHTML.slice(0, 200))) s = s.replace('<svg', '<svg stroke="' + cs.stroke + '"')
-    return { t: 'V', x: +(r.left - ox).toFixed(1), y: +(r.top - oy).toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), svg: s }
+    const v = { t: 'V', x: +(r.left - ox).toFixed(1), y: +(r.top - oy).toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), svg: s }
+    // 絕對定位的圖示（輸入框裡的放大鏡等）：不參與排列、依 CSS 疊放規則畫在上面
+    if (cs.position === 'absolute' || cs.position === 'fixed') v.abs = 1
+    if (cs.position !== 'static') { const z = parseInt(cs.zIndex, 10); v.zo = isNaN(z) || z === 0 ? 2 : z < 0 ? 0 : 3 + Math.min(z, 9999) }
+    if (+cs.opacity < 1) v.o = +(+cs.opacity).toFixed(2)
+    return v
   }
   function label(el) {
     const t = (el.innerText || el.value || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim().replace(/\s+/g, ' ')
@@ -254,7 +259,11 @@ window.__X = (function () {
       let v = tag === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].text : '') : (el.type === 'password' ? '••••••••••' : el.value)
       let ph = false
       if (!v && el.placeholder) { v = el.placeholder; ph = true }
-      if (tag === 'INPUT' && el.type === 'date' && el.value) { const [Y, M, D] = el.value.split('-'); v = Y + '/' + M + '/' + D }
+      if (tag === 'INPUT' && el.type === 'date') {
+        // 日期欄：照台灣使用者的瀏覽器（繁體中文）顯示「年/月/日」與日曆圖示
+        n.dt = 1
+        if (el.value) { const [Y, M, D] = el.value.split('-'); v = Y + '/' + M + '/' + D; ph = false } else { v = '年/月/日'; ph = false }
+      }
       const f = font(cs)
       if (ph) f.c = col(getComputedStyle(el, '::placeholder').color) || [0.55, 0.58, 0.62, 1]
       n.v = deid(v || ''); n.f = f
@@ -270,13 +279,24 @@ window.__X = (function () {
     // 子節點
     const kids = []
     const childNodes = [...el.childNodes]
-    let allPlain = childNodes.length && childNodes.every(k => plainInline(k) && !(k.dataset && k.dataset.hot)) && childNodes.some(k => k.nodeType === 3 ? k.nodeValue.trim() : (k.innerText || '').trim())
+    // 一段文字中間夾著連結（「……在「導覽列」管理」）：整段當成一個文字圖層，換行才會跟網頁一樣（連結的熱區併入整段）
+    // 絕對定位的子層（提示框左邊的圖示等）不算在段落裡，另外擺
+    const isAbs = k => k.nodeType === 1 && /absolute|fixed/.test(getComputedStyle(k).position)
+    const absNodes = childNodes.filter(isAbs), flowNodes = childNodes.filter(k => !isAbs(k))
+    const mixed = flowNodes.some(k => k.nodeType === 3 && k.nodeValue.trim())
+    let allPlain = flowNodes.length && flowNodes.every(k => plainInline(k) && (mixed || !(k.dataset && k.dataset.hot))) && flowNodes.some(k => k.nodeType === 3 ? k.nodeValue.trim() : (k.innerText || '').trim())
     // 同一行混了不同字級（例如 137 / 200）→ 不合併，各自照實際位置擺
-    if (allPlain) { const sz = new Set(segs(el, []).filter(x => x.s.trim()).map(x => x.f.z)); if (sz.size > 1) allPlain = false }
+    if (allPlain) { const sz = new Set(segs({ childNodes: flowNodes }, []).filter(x => x.s.trim()).map(x => x.f.z)); if (sz.size > 1) allPlain = false }
     if (allPlain) {
-      const range = document.createRange(); range.selectNodeContents(el)
-      const tn = textNode(el, range.getClientRects(), r.left, r.top, segs(el, []))
+      const range = document.createRange()
+      if (absNodes.length) { range.setStartBefore(flowNodes[0]); range.setEndAfter(flowNodes[flowNodes.length - 1]) } else range.selectNodeContents(el)
+      const tn = textNode(el, range.getClientRects(), r.left, r.top, segs({ childNodes: flowNodes }, []))
       if (tn) kids.push(tn)
+      for (const k of absNodes) {
+        if (k.dataset && k.dataset.skip) continue
+        if (k.tagName === 'svg' || k.tagName === 'SVG') { if (vis(k)) kids.push(svgNode(k, r.left, r.top)); continue }
+        if (vis(k)) kids.push(frameOf(k, r.left, r.top, depth + 1))
+      }
     } else {
       for (const k of childNodes) {
         if (k.nodeType === 3) {

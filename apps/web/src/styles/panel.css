@@ -465,3 +465,9 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .notice { display: block; position: relative; line-height: 1.6; }
 .notice:has(> svg:first-child) { padding-left: 42px; }
 .notice > svg:first-child { position: absolute; left: 14px; top: 13px; margin: 0; }
+
+/* 手機、平板：表格欄位不折字（姓名、日期、狀態不會斷成兩行），整張表左右滑動；標題欄保留換行 */
+@media (max-width: 960px) {
+  .table td { white-space: nowrap; }
+  .table td.title-cell { white-space: normal; min-width: 200px; }
+}
