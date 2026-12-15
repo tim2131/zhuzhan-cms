@@ -1,8 +1,8 @@
-// 伺服器啟動中：免費主機休眠後第一次連線約 1 分鐘，這段時間顯示進度與說明，醒了自動消失
+// 伺服器啟動中：伺服器剛重新啟動時第一次連線需要一點時間，這段時間顯示進度與說明，醒了自動消失
 import { useEffect, useState } from 'react'
 import { onWake, type WakeState } from '../lib/api'
 
-const EXPECT = 60 // 秒，Render 免費方案冷啟動大約的時間
+const EXPECT = 45 // 秒，伺服器重新啟動大約需要的時間
 
 export default function WakeScreen() {
   const [w, setW] = useState<WakeState>({ waking: false, since: 0 })
@@ -22,8 +22,8 @@ export default function WakeScreen() {
       <style>{CSS}</style>
       <div className="zz-wake-card">
         <svg className="zz-wake-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="20" width="36" height="22" rx="3" /><path d="M14 20V12h20v8" /><path d="M20 30h8" /></svg>
-        <h2>正在喚醒示範伺服器</h2>
-        <p>這個作品集示範站放在免費主機上，閒置一陣子會休眠。第一次開啟大約需要 1 分鐘，醒來之後就會很快。</p>
+        <h2>系統啟動中</h2>
+        <p>正在準備網站資料，請稍候，完成後會自動開啟。</p>
         <div className="zz-wake-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="啟動進度"><span style={{ width: `${pct}%` }} /></div>
         <p className="zz-wake-meta">{sec < EXPECT ? `已等待 ${sec} 秒，預計再 ${Math.max(5, EXPECT - sec)} 秒` : `已等待 ${sec} 秒，快好了…`}</p>
       </div>

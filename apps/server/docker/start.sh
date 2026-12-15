@@ -7,4 +7,10 @@ cd /app
 php artisan config:cache --no-interaction
 php artisan route:cache --no-interaction
 php artisan migrate --force --no-interaction
+# 保持清醒：Render 免費方案閒置 15 分鐘會休眠，休眠後第一次開啟要等將近 1 分鐘。
+# 服務醒著時每 10 分鐘經由對外網址打一次健康檢查（算是外部流量），就不會再休眠。
+# 一個月最多 744 小時，在 Render 每月 750 小時的免費額度內（帳號裡只有這一個免費服務）。KEEP_ALIVE=0 可關閉
+if [ -n "$RENDER_EXTERNAL_URL" ] && [ "${KEEP_ALIVE:-1}" = "1" ]; then
+  ( while true; do sleep 600; php -r '@file_get_contents(rtrim(getenv("RENDER_EXTERNAL_URL"), "/") . "/api/health");' >/dev/null 2>&1 || true; done ) &
+fi
 exec frankenphp run --config /etc/caddy/Caddyfile
