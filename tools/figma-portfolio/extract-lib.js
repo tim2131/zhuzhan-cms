@@ -95,6 +95,29 @@ window.__X = (function () {
     }
     return out
   }
+  function parseRG(str) {
+      const g = str.match(/repeating-linear-gradient\((.*)\)/)
+      if (g) {
+        const parts = g[1].split(/,(?![^(]*\))/).map(x => x.trim())
+        let ang = 180
+        if (/deg/.test(parts[0])) ang = parseFloat(parts.shift())
+        else if (/^to /.test(parts[0])) { const d = parts.shift(); ang = { 'to bottom': 180, 'to top': 0, 'to right': 90, 'to left': 270 }[d] || 180 }
+        // 瀏覽器會把「顏色 0 40px」拆成兩個單點的色標：先攤平成 [顏色, 位置]，再把相鄰兩點之間當成一段色帶
+        const pts = []
+        for (const p0 of parts) {
+          const cre = /rgba?\([^)]+\)|color\([^)]+\)|transparent/; const cm = p0.match(cre)
+          const pos = p0.replace(cre, '').trim().split(/\s+/).filter(Boolean).map(v => parseFloat(v) * Z)
+          const c = cm && cm[0] === 'transparent' ? [0, 0, 0, 0] : col(cm && cm[0])
+          if (!pos.length) pos.push(pts.length ? pts[pts.length - 1][1] : 0)
+          for (const v of pos) pts.push([c, v])
+        }
+        const stops = []
+        for (let i = 0; i + 1 < pts.length; i++) { const [c, a] = pts[i], b = pts[i + 1][1]; if (b > a && c) stops.push({ c, a, b }) }
+        const period = Math.max(...stops.map(x => x.b))
+        if (period > 0) return { a: ang, s: stops.filter(x => x.c && x.b > x.a), p: +period.toFixed(2) }
+      }
+    return null
+  }
   function textNode(el, rects, ox, oy, segList) {
     // 合併相同樣式的片段、修剪頭尾空白
     const out = []
@@ -114,7 +137,8 @@ window.__X = (function () {
     // 行數：依垂直範圍分群（同一行裡大小字的 top 不同，不能用 top 判斷）
     const rs = [...rects].filter(r => r.width > 0.1).sort((p, q) => p.top - q.top)
     const groups = []
-    for (const r of rs) { const g = groups[groups.length - 1]; if (g && r.top < g.b - 2) g.b = Math.max(g.b, r.bottom); else groups.push({ t: r.top, b: r.bottom }) }
+    // 行高比字體內容區小（例如襯線體大標題 line-height 1.3）時，上下兩行的框會重疊，所以改看「整個框都往下移超過自己高度的六成」才算新的一行
+    for (const r of rs) { const g = groups[groups.length - 1], k = 0.6 * r.height; if (g && !(r.top > g.t + k && r.bottom > g.b + k)) { g.b = Math.max(g.b, r.bottom) } else groups.push({ t: r.top, b: r.bottom }) }
     const lines = { size: groups.length }
     const n = { t: 'T', x: +(L - ox).toFixed(1), y: +(T - oy).toFixed(1), w: +(R - L).toFixed(1), h: +(B - T).toFixed(1), g: out }
     // CSS 截斷（text-overflow: ellipsis）：寬度只到容器內緣，Figma 端用「…」截斷
@@ -216,19 +240,7 @@ window.__X = (function () {
     const bg = col(cs.backgroundColor); if (bg) n.bg = bg
     if (cs.backgroundImage && cs.backgroundImage.indexOf('repeating-linear-gradient') >= 0) {
       // 斜紋（衝堂標記等）：記下角度與每一段顏色的起訖 px，Figma 端畫成斜紋圖層
-      const g = cs.backgroundImage.match(/repeating-linear-gradient\((.*)\)/)
-      if (g) {
-        const parts = g[1].split(/,(?![^(]*\))/).map(x => x.trim())
-        let ang = 180
-        if (/deg/.test(parts[0])) ang = parseFloat(parts.shift())
-        else if (/^to /.test(parts[0])) { const d = parts.shift(); ang = { 'to bottom': 180, 'to top': 0, 'to right': 90, 'to left': 270 }[d] || 180 }
-        const stops = parts.map(p0 => {
-          const cm = p0.match(/rgba?\([^)]+\)/); const rest = p0.replace(/rgba?\([^)]+\)/, '').trim().split(/\s+/).filter(Boolean).map(v => parseFloat(v) * Z)
-          return { c: col(cm && cm[0]), a: rest[0] || 0, b: rest.length > 1 ? rest[1] : rest[0] || 0 }
-        })
-        const period = Math.max(...stops.map(x => x.b))
-        if (period > 0) n.rg = { a: ang, s: stops.filter(x => x.c && x.b > x.a), p: +period.toFixed(2) }
-      }
+      const rg = parseRG(cs.backgroundImage); if (rg) n.rg = rg
     } else if (cs.backgroundImage && cs.backgroundImage.indexOf('linear-gradient') >= 0) {
       const g = cs.backgroundImage.match(/linear-gradient\((.*)\)/)
       if (g) {
@@ -242,7 +254,17 @@ window.__X = (function () {
     }
     if (el.dataset && el.dataset.tile) { const t = JSON.parse(el.dataset.tile); n.tile = t }
     const bw = [zp(cs.borderTopWidth), zp(cs.borderRightWidth), zp(cs.borderBottomWidth), zp(cs.borderLeftWidth)].map(v => +v.toFixed(2))
-    if (bw.some(v => v > 0)) {
+    // 斜紋框線（border-image: repeating-linear-gradient）：每一邊畫成一條斜紋色帶
+    let bands = null
+    if (cs.borderImageSource && cs.borderImageSource.indexOf('repeating-linear-gradient') >= 0 && bw.some(v => v > 0)) {
+      const rg = parseRG(cs.borderImageSource)
+      if (rg) {
+        const W = n.w, H = n.h, [t, rr, bb, l] = bw
+        bands = [[0, 0, W, t], [W - rr, 0, rr, H], [0, H - bb, W, bb], [0, 0, l, H]].filter(b => b[2] > 0 && b[3] > 0)
+          .map(([x, y, w, h]) => ({ t: 'F', n: '斜紋框線', x: +x.toFixed(1), y: +y.toFixed(1), w: +w.toFixed(1), h: +h.toFixed(1), abs: 1, rg }))
+      }
+    }
+    if (bands) { /* 框線已經畫成色帶 */ } else if (bw.some(v => v > 0)) {
       const bc = [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].map(col)
       const ci = bw.findIndex(v => v > 0)
       if (bc[ci]) { n.bw = bw; n.bc = bc[ci]; if (/dash/.test(cs.borderTopStyle + cs.borderLeftStyle)) n.bd = 1 }
@@ -362,11 +384,18 @@ window.__X = (function () {
         }
       }
     }
+    if (bands) kids.unshift(...bands)
     // 疊放順序：排在所有一般元素前面的絕對定位元素（背景圖、遮罩）放最底層，其餘絕對定位元素放最上層
     if (kids.length) {
       const key = k => (k.zo === undefined ? 1 : k.zo)
       n.c = kids.map((k, i) => [k, i]).sort((a, b) => key(a[0]) - key(b[0]) || a[1] - b[1]).map(x => x[0])
       for (const k of n.c) { if (key(k) === 0) k.under = 1; delete k.zo }
+    }
+    // 漸層字（background-clip: text）：漸層畫在文字上，不是外框的底色
+    if (n.gr && /text/.test(cs.webkitBackgroundClip || cs.backgroundClip || '')) {
+      const tg = n.gr; delete n.gr
+      const walk = k => { if (k.t === 'T') k.g.forEach(s => { s.f = { ...s.f, gr: tg } }); (k.c || []).forEach(walk) }
+      ;(n.c || []).forEach(walk)
     }
     return n
   }

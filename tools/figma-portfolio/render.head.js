@@ -88,7 +88,8 @@ function setRadius(f, n) {
 function textStyle(t, f, from, to) {
   t.setRangeFontName(from, to, fontOf(f))
   t.setRangeFontSize(from, to, Math.max(1, f.z))
-  if (f.c) t.setRangeFills(from, to, [paint(f.c)])
+  if (f.gr) t.setRangeFills(from, to, [gradient(f.gr)])
+  else if (f.c) t.setRangeFills(from, to, [paint(f.c)])
   if (f.k) t.setRangeLetterSpacing(from, to, { value: f.k, unit: 'PIXELS' })
   if (f.u) t.setRangeTextDecoration(from, to, 'UNDERLINE')
 }
