@@ -80,7 +80,7 @@ export function Shell({ site, children, banner }: { site: SiteInfo; children: Re
       <main id="zz-main" tabIndex={-1} style={{ flex: 1, outline: 'none' }}>{children}</main>
       <footer><Html html={site.footer.html} css={site.footer.css} site={site} motion={false} /></footer>
       <style>{site.theme.css}</style>
-      {top && <button type="button" className="zz-totop" aria-label={dict(site.lang).toTop} onClick={() => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); document.getElementById('zz-main')?.focus() }} />}
+      {top && <button type="button" className="zz-totop" aria-label={dict(site.lang).toTop} onClick={() => { scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); document.getElementById('zz-main')?.focus({ preventScroll: true }) }} />}
     </div>
   )
 }
