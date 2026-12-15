@@ -441,3 +441,10 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .panel-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; text-align: center; }
 /* 正式資料（站長）：提示列改成品牌色，跟示範環境區分 */
 .demo-band.is-owner { background: var(--brand); }
+
+/* 桌機側邊欄跟著整頁一起捲動：滑鼠停在哪裡都能用滾輪，不必移到選單上；選單也不再自己捲動 */
+@media (min-width: 961px) {
+  .side { position: relative; top: auto; height: auto; min-height: 100dvh; overflow: visible; }
+  .side-nav { flex: none; overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
+  .side-foot { flex: none; }
+}
