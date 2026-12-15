@@ -10,7 +10,7 @@ const ALL = new Set(STATES.map((s) => s.id))
 const APP = process.env.APP || 'http://127.0.0.1:5173'
 const LIB = fs.readFileSync(path.join(__dirname, 'extract-lib.js'), 'utf8')
 // 字型照網站原本的設定（Figma 端用同名 Google 字型重建）；只關掉動畫與游標
-const CALM = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}.zz-skip{display:none!important}'
+const CALM = '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}.zz-skip{display:none!important}.gjs-cv-canvas__tools,.gjs-tools,.gjs-badge,.gjs-toolbar,.gjs-resizer-c,.gjs-offset-v,.gjs-offset-fixed-v{display:none!important}'
 const DEV = {
   p: { w: 390, h: 844, suffix: '', label: '手機' },
   t: { w: 834, h: 1112, suffix: '@t', label: '平板' },
@@ -115,13 +115,19 @@ async function materialize(frame) {
           if (br) body += `<rect x="${W - br}" y="0" width="${br}" height="${H}" fill="${col('Right')}"/>`
           const ns = 'http://www.w3.org/2000/svg'
           const svg = document.createElementNS(ns, 'svg')
-          svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('overflow', 'visible')
-          svg.innerHTML = `<g transform="translate(${W / 2} ${H / 2}) ${cs.transform.replace(/^matrix/, 'matrix')} translate(${-W / 2} ${-H / 2})">${body}</g>`
+          // 旋轉後的實際範圍：SVG 的大小就是畫出來的範圍，Figma 匯入後不會被縮小
+          const mm = (cs.transform.match(/matrix\(([^)]+)\)/) || [0, '1,0,0,1,0,0'])[1].split(',').map(Number)
+          const pt = (x, y) => [mm[0] * (x - W / 2) + mm[2] * (y - H / 2) + mm[4] + W / 2, mm[1] * (x - W / 2) + mm[3] * (y - H / 2) + mm[5] + H / 2]
+          const cs4 = [pt(0, 0), pt(W, 0), pt(0, H), pt(W, H)]
+          const bx = Math.min(...cs4.map((q) => q[0])), by = Math.min(...cs4.map((q) => q[1])), bw = Math.max(...cs4.map((q) => q[0])) - bx, bh = Math.max(...cs4.map((q) => q[1])) - by
+          svg.setAttribute('width', bw); svg.setAttribute('height', bh); svg.setAttribute('viewBox', `${bx} ${by} ${bw} ${bh}`)
+          svg.innerHTML = `<g transform="translate(${W / 2} ${H / 2}) matrix(${mm.join(' ')}) translate(${-W / 2} ${-H / 2})">${body}</g>`
           sp.appendChild(svg)
           for (const k of ['display', 'position', 'top', 'right', 'bottom', 'left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'z-index', 'align-self', 'flex-shrink', 'opacity']) sp.style.setProperty(k, cs.getPropertyValue(k))
           if (sp.style.display === 'inline') sp.style.display = 'inline-block'
           sp.style.width = W + 'px'; sp.style.height = H + 'px'; sp.style.lineHeight = '0'
-          svg.style.display = 'block'
+          if (sp.style.position === 'static' || !sp.style.position) sp.style.position = 'relative'
+          svg.style.cssText = `display:block;position:absolute;left:${bx}px;top:${by}px;overflow:visible`
         } else {
           for (const k of PROPS) sp.style.setProperty(k, cs.getPropertyValue(k))
           sp.style.boxSizing = cs.boxSizing
@@ -130,6 +136,20 @@ async function materialize(frame) {
         }
         made.push([el, ps, sp])
       }
+    }
+    // 清單項目符號（•、1.）：::marker 讀不到，換成真的文字
+    for (const li of document.querySelectorAll('li')) {
+      const cs = getComputedStyle(li)
+      if (cs.display !== 'list-item' || cs.listStyleType === 'none' || cs.listStyleImage !== 'none') continue
+      const t = cs.listStyleType
+      const idx = [...li.parentElement.children].filter((x) => x.tagName === 'LI').indexOf(li) + (parseInt(li.parentElement.getAttribute('start') || '1', 10))
+      const mk = t === 'disc' ? '•' : t === 'circle' ? '◦' : t === 'square' ? '▪' : t === 'decimal' ? idx + '.' : t === 'decimal-leading-zero' ? String(idx).padStart(2, '0') + '.' : '•'
+      const sp = document.createElement('span'); sp.dataset.fname = '項目符號'; sp.textContent = mk
+      const mc = getComputedStyle(li, '::marker').color || cs.color
+      if (cs.listStylePosition === 'inside') sp.style.cssText = `margin-right:.4em;white-space:nowrap;color:${mc}`
+      else { sp.style.cssText = `position:absolute;right:100%;top:0;padding-right:.5em;white-space:nowrap;color:${mc}`; if (cs.position === 'static') li.style.position = 'relative' }
+      li.style.listStyleType = 'none'
+      li.insertBefore(sp, li.firstChild)
     }
     for (const [el, ps, sp] of made) { if (ps === '::before') el.insertBefore(sp, el.firstChild); else el.appendChild(sp); el.setAttribute(ps === '::before' ? 'data-pzb' : 'data-pza', '') }
     const st = document.createElement('style'); st.textContent = '[data-pzb]::before{content:none!important;display:none!important}[data-pza]::after{content:none!important;display:none!important}'; document.head.appendChild(st)

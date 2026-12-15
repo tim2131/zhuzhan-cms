@@ -3,3 +3,4 @@ code*.js
 node_modules
 ext/
 out-prev/
+v[0-9]*-*.js

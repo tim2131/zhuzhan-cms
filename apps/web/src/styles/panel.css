@@ -495,6 +495,7 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
   .t-logs :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; }
   .t-tpl td:nth-child(2) { min-width: 0 !important; white-space: normal; }
   .t-logs td:nth-child(3) { white-space: normal; }
+  .t-logs td:nth-child(3) > .badge { display: flex; width: max-content; margin: 0 0 4px !important; }
 }
 /* 手機：頁籤縮小間距，五個頁籤放得下，不會被切掉一半 */
 @media (max-width: 600px) { .tabs { gap: 0; } .tab { padding: 0 8px; font-size: 13.5px; gap: 4px; } }

@@ -122,7 +122,7 @@ function buildText(n, parentL) {
       if (t.width < n.w - 0.3) { t.textAutoResize = 'HEIGHT'; t.resize(n.w, t.height) }
     } else {
       // 段落自動換行：用 DEMO 的可用寬度，折行位置才一樣
-      const w = (parentL !== 'H' && n.aw) ? Math.max(n.w + 2, n.aw) : n.w + 2
+      const w = (parentL !== 'H' && n.aw) ? (n.bal ? Math.max(n.w + 0.5, Math.min(n.w + 2, n.aw)) : Math.max(n.w + 2, n.aw)) : n.w + 2
       t.textAutoResize = 'HEIGHT'
       t.resize(Math.max(1, w), Math.max(1, n.h))
     }
@@ -385,7 +385,7 @@ function auditFrame(root) {
     // 任何一層會裁切的外框
     while (p && p !== root.parent) {
       // 捲動區裡的內容本來就會超出外層，不算被裁切（正式網頁擷取的畫面，捲動區外面還包了一層會裁切的容器）
-      if (p.type === 'FRAME' && p.getPluginData('scroll') === '1') break
+      if (p.type === 'FRAME' && (p.getPluginData('scroll') === '1' || p.name === '預覽框')) break  // 預覽框（iframe）裡的內容在網頁上也一樣被框裁切
       if (p.type === 'FRAME' && p.clipsContent && p !== root) {
         const pb = p.absoluteBoundingBox
         if (tb.x + tb.width > pb.x + pb.width + 0.6 || tb.y + tb.height > pb.y + pb.height + 0.6) { bad.push(root.name + ' › 被裁切：' + t.characters.slice(0, 14)); break }

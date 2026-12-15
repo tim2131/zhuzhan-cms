@@ -85,6 +85,8 @@ window.__X = (function () {
         const cs = getComputedStyle(k.parentElement)
         let s = k.nodeValue
         if (!/pre/.test(cs.whiteSpace)) s = s.replace(/[ \t\n\r\f]+/g, ' ')
+        // text-transform（大寫、小寫、字首大寫）：照畫面上顯示的字
+        if (cs.textTransform === 'uppercase') s = s.toUpperCase(); else if (cs.textTransform === 'lowercase') s = s.toLowerCase(); else if (cs.textTransform === 'capitalize') s = s.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase())
         if (s) out.push({ s: deid(s), f: font(cs) })
       } else if (k.nodeType === 1) {
         if (k.tagName === 'BR') out.push({ s: '\n', f: font(getComputedStyle(k.parentElement)) })
@@ -136,7 +138,9 @@ window.__X = (function () {
       // 可用寬度（文字起點到容器內緣）：Figma 端用它當換行寬度，換行位置才會跟 DEMO 一樣
       { const er = el.getBoundingClientRect(); let blk = el; while (blk && getComputedStyle(blk).display === 'inline') blk = blk.parentElement
         const br = blk.getBoundingClientRect(), bcs = getComputedStyle(blk)
-        n.aw = +((br.right - zp(bcs.paddingRight) - zp(bcs.borderRightWidth)) - (ox + n.x)).toFixed(1) }
+        n.aw = +((br.right - zp(bcs.paddingRight) - zp(bcs.borderRightWidth)) - (ox + n.x)).toFixed(1)
+        // 平均斷行（text-wrap: balance／pretty）：每行比可用寬度短，Figma 端要用實際寬度換行
+        const tw = (getComputedStyle(blk).textWrapStyle || getComputedStyle(blk).textWrap || ''); if (/balance|pretty/.test(tw)) n.bal = 1 }
       n.y = +(T - oy - (lh - ch) / 2).toFixed(1)
       n.h = +(nl * lh).toFixed(1)
       n.nl = nl

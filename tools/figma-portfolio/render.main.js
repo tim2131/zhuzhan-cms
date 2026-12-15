@@ -160,6 +160,8 @@ async function runBuild() {
   const all = await allFrames()
   for (const st of BATCH.states) { const f = all.find(k => k.getPluginData('sid') === st.id); if (f) bad = bad.concat(auditFrame(f)) }
   say(bad.length ? '⚠ 文字超框 ' + bad.length + ' 處（多半是卡片內的短標籤，畫面看起來正常）' : '✓ 檢查：沒有文字超框或被裁切')
+  const tally = {}; for (const b of bad) { const k = b.split(' › ').slice(1).join(' › '); tally[k] = (tally[k] || 0) + 1 }
+  for (const [k, v] of Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 14)) say('  · ' + v + '× ' + k)
 }
 async function runExport() {
   const all = await allFrames()
