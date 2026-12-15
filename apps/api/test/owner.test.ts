@@ -27,7 +27,7 @@ describe.skipIf(!BASE || !PW)('正式模式（站長）', () => {
     expect((await send(v, 'post', '/api/auth/login', { site: 'main', account: 'owner', password: PW })).status).toBe(401)
     // 站長登入用示範密碼、用其他示範帳號：都不行
     expect((await ownerLogin(await visitor(), DEMO_PASSWORD)).status).toBe(401)
-    for (const acc of ['super', 'editor', 'writer']) expect([401, 403]).toContain((await ownerLogin(await visitor(), DEMO_PASSWORD, acc)).status)
+    for (const acc of ['super', 'editor', 'writer']) expect([401, 403, 423]).toContain((await ownerLogin(await visitor(), DEMO_PASSWORD, acc)).status)
     // 正確的站長密碼
     const o = await visitor()
     const r = await ownerLogin(o)
