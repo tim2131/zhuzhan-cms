@@ -18,6 +18,8 @@ async function tryLoad(family, w) {
 }
 async function loadFonts() {
   for (const w of ['r', 'm', 'b', 'x']) FONT[w] = await tryLoad('Noto Sans TC', w)
+  // 符號（✿ ✽ ★ → 等）Noto Sans TC 沒有的字形：改用 Noto Sans Symbols 2／Noto Sans Symbols，跟瀏覽器的備用字型一樣
+  FONT.sym = await tryLoad('Noto Sans Symbols 2', 'r') || await tryLoad('Noto Sans Symbols', 'r')
   const need = new Set()
   const walk = n => { for (const s of n.g || []) need.add(fk(s.f)); if (n.f) need.add(fk(n.f)); (n.c || []).forEach(walk) }
   for (const st of BATCH.states || []) walk(st.root)
@@ -99,6 +101,10 @@ function buildText(n, parentL) {
   let i = 0
   for (const s of n.g) { if (s.s.length) textStyle(t, s.f, i, i + s.s.length); i += s.s.length }
   t.name = all.replace(/\n/g, ' ').slice(0, 30)
+  if (FONT.sym) { const re = /[\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\u25A0-\u25FF]/g; let m; while ((m = re.exec(all))) { try { t.setRangeFontName(m.index, m.index + 1, FONT.sym) } catch (e) {} } }
+  // 空心字（-webkit-text-stroke、文字本身透明）
+  const st = n.g[0].f.st
+  if (st && st.c) { if (!n.g[0].f.c) t.fills = []; t.strokes = [paint(st.c)]; t.strokeWeight = st.w; t.strokeAlign = 'CENTER' }
   if (n.ell) {
     // DEMO 用 text-overflow: ellipsis 截斷 → 固定寬度、單行、結尾「…」
     if (n.h > 1) t.lineHeight = { value: Math.round(n.h * 100) / 100, unit: 'PIXELS' }
@@ -148,7 +154,28 @@ function calendar(c) {
   v.name = '日曆圖示'
   return v
 }
+function buildRange(f, n) {
+  // 原生滑桿：4px 軌道（已選的部分是主色）＋ 16px 圓形把手
+  f.fills = []; f.resize(Math.max(1, n.w), Math.max(1, n.h))
+  const ac = n.ac || [0, 0.459, 1, 1]
+  const tw = n.w, th = 4, ty = (n.h - th) / 2, tx = n.pct * (tw - 16) + 8
+  const bg = figma.createRectangle(); bg.name = '軌道'; bg.resize(tw, th); bg.x = 0; bg.y = ty; bg.cornerRadius = 2; bg.fills = [paint([0.85, 0.85, 0.86, 1])]; f.appendChild(bg)
+  const on = figma.createRectangle(); on.name = '已選'; on.resize(Math.max(0.01, tx), th); on.x = 0; on.y = ty; on.cornerRadius = 2; on.fills = [paint(ac)]; f.appendChild(on)
+  const k = figma.createEllipse(); k.name = '把手'; k.resize(16, 16); k.x = tx - 8; k.y = (n.h - 16) / 2; k.fills = [paint(ac)]; f.appendChild(k)
+}
+function buildColor(f, n) {
+  // 顏色選擇器：外框照 CSS，裡面一塊目前的顏色
+  const hex = (n.sw || '#000000').replace('#', '')
+  const c = [parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255, 1]
+  const inset = Math.max(n.pl || 3, n.pt || 3) + 1
+  const sw = figma.createRectangle(); sw.name = '顏色 ' + n.sw
+  sw.resize(Math.max(1, n.w - inset * 2), Math.max(1, n.h - inset * 2)); sw.x = inset; sw.y = inset; sw.cornerRadius = 2
+  sw.fills = [paint(c)]; sw.strokes = [paint([0, 0, 0, 0.18])]; sw.strokeWeight = 1; sw.strokeAlign = 'INSIDE'
+  f.appendChild(sw)
+}
 function buildControl(f, n) {
+  if (n.k === 'range') return buildRange(f, n)
+  if (n.k === 'color') return buildColor(f, n)
   if (n.k === 'checkbox' || n.k === 'radio') {
     f.fills = n.on ? [paint([0.157, 0.451, 0.49, 1])] : [paint([1, 1, 1, 1])]
     if (!n.on) { f.strokes = [paint([0.55, 0.58, 0.62, 1])]; f.strokeWeight = 1.5; f.strokeAlign = 'INSIDE' } else f.strokes = []
@@ -233,18 +260,35 @@ function build(n, parentL) {
   f.fills = []
   if (n.gr) f.fills = [gradient(n.gr)]
   else if (n.bg) f.fills = [paint(n.bg)]
+  if (n.tile && IMAGES[n.tile.src]) f.fills = f.fills.concat([{ type: 'IMAGE', scaleMode: 'TILE', scalingFactor: 1 / (n.tile.s || 1), imageHash: IMAGES[n.tile.src] }])
   f.clipsContent = !!n.clip
   f.resize(Math.max(0.01, n.w), Math.max(0.01, n.h))
   setStrokes(f, n); setRadius(f, n)
   {
     const fx = []
-    if (n.sh) fx.push({ type: 'DROP_SHADOW', color: { r: n.sh.c[0], g: n.sh.c[1], b: n.sh.c[2], a: n.sh.c[3] }, offset: { x: n.sh.x, y: n.sh.y }, radius: n.sh.b, spread: n.sh.s, visible: true, blendMode: 'NORMAL' })
+    if (n.sh && !n.bg && !n.gr) { /* 透明框的陰影：CSS 只畫在框外，用框外的形狀表示（Figma 的陰影會連文字一起投影） */ }
+    else if (n.sh) fx.push({ type: 'DROP_SHADOW', color: { r: n.sh.c[0], g: n.sh.c[1], b: n.sh.c[2], a: n.sh.c[3] }, offset: { x: n.sh.x, y: n.sh.y }, radius: n.sh.b, spread: n.sh.s, visible: true, blendMode: 'NORMAL' })
     if (n.bb) fx.push({ type: 'BACKGROUND_BLUR', radius: n.bb * 2, visible: true })
     if (fx.length) {
       try { f.effects = fx } catch (e) {
         try { f.effects = fx.map(x => x.type === 'BACKGROUND_BLUR' ? Object.assign({ blurType: 'NORMAL' }, x) : x) } catch (e2) { f.effects = fx.filter(x => x.type !== 'BACKGROUND_BLUR'); WARN.add('背景模糊：' + e2.message) }
       }
     }
+  }
+  if (n.sh && !n.bg && !n.gr && n.sh.c && n.sh.c[3] > 0.05) {
+    const sh = n.sh, sp = sh.s || 0, rr = (n.r && n.r[0]) || 0
+    const ox = sh.x - sp, oy = sh.y - sp, ow = n.w + sp * 2, oh = n.h + sp * 2
+    const L = Math.min(0, ox), T = Math.min(0, oy), R = Math.max(n.w, ox + ow), B = Math.max(n.h, oy + oh)
+    const rect = (x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); return 'M' + (x + r) + ' ' + y + 'H' + (x + w - r) + 'A' + r + ' ' + r + ' 0 0 1 ' + (x + w) + ' ' + (y + r) + 'V' + (y + h - r) + 'A' + r + ' ' + r + ' 0 0 1 ' + (x + w - r) + ' ' + (y + h) + 'H' + (x + r) + 'A' + r + ' ' + r + ' 0 0 1 ' + x + ' ' + (y + h - r) + 'V' + (y + r) + 'A' + r + ' ' + r + ' 0 0 1 ' + (x + r) + ' ' + y + 'Z' }
+    const c = sh.c
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (R - L) + '" height="' + (B - T) + '" viewBox="' + L + ' ' + T + ' ' + (R - L) + ' ' + (B - T) + '"><path fill-rule="evenodd" d="' + rect(ox, oy, ow, oh, rr + sp) + rect(0, 0, n.w, n.h, rr) + '" fill="rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')" fill-opacity="' + (c[3] === undefined ? 1 : c[3]) + '"/></svg>'
+    try {
+      const v = figma.createNodeFromSvg(svg); v.name = '陰影'
+      if (sh.b) v.effects = [{ type: 'LAYER_BLUR', radius: sh.b, visible: true }]
+      f.insertChild(0, v); f.setPluginData('shadowRing', '1')
+      f.clipsContent = false
+      v.setPluginData('ring', JSON.stringify([L, T]))
+    } catch (e) { WARN.add('陰影：' + e.message) }
   }
   if (n.o !== undefined) f.opacity = n.o
   if (n.hot) f.setPluginData('hot', n.hot)
@@ -280,6 +324,8 @@ function build(n, parentL) {
   if (flowKids.length) {
     const L = Math.min(...flowKids.map(c => c.x)), R = Math.max(...flowKids.map(c => c.x + c.w))
     hCentered = Math.abs((L + R) / 2 - n.w / 2) <= 3
+    // 兩端對齊（例如選單項目右邊的數字徽章用 margin-left:auto 推到右邊）不是置中
+    if ((n.c || []).some(c => c.t === 'S' && (n.L === 'H' ? c.w : c.h) >= 24)) hCentered = false
   }
   if (/^(按鈕|標籤)/.test(n.n || '') && f.children.length && !n.k && !hCentered && n.L === 'H') {
     // 靠左的按鈕（選單連結）：保持靠左，但圖示與文字垂直置中
@@ -300,7 +346,7 @@ function build(n, parentL) {
     f.itemSpacing = Math.round(gap * 10) / 10
     for (const k of kids) if (k.layoutPositioning !== 'ABSOLUTE') { try { k.layoutAlign = 'INHERIT'; k.layoutGrow = 0 } catch (e) {} }
     // 圖示外框也置中
-    for (const k of kids) if (k.type === 'FRAME' && k.layoutMode && k.layoutMode !== 'NONE') { k.primaryAxisAlignItems = 'CENTER'; k.counterAxisAlignItems = 'CENTER' }
+    for (const k of kids) if (k.type === 'FRAME' && k.layoutMode && k.layoutMode !== 'NONE' && k.width <= 48 && k.height <= 48) { k.primaryAxisAlignItems = 'CENTER'; k.counterAxisAlignItems = 'CENTER' }
   }
   if (/^(按鈕|標籤)/.test(n.n || '') && n.L === 'V' && hCentered && !n.k) {
     f.primaryAxisAlignItems = 'CENTER'; f.counterAxisAlignItems = 'CENTER'
@@ -308,6 +354,8 @@ function build(n, parentL) {
   }
   if (f.layoutMode && f.layoutMode !== 'NONE' && n.bw) { try { f.strokesIncludedInLayout = false } catch (e) { WARN.add('strokesIncludedInLayout: ' + e.message) } }
   if (n.sy || n.sx) { try { f.overflowDirection = n.sx && n.sy ? 'BOTH' : n.sx ? 'HORIZONTAL' : 'VERTICAL' } catch (e) {} ; f.setPluginData('scroll', '1') }
+  const ring = f.children.find(k => k.getPluginData('ring'))
+  if (ring) { const [L, T] = JSON.parse(ring.getPluginData('ring')); if (f.layoutMode && f.layoutMode !== 'NONE') ring.layoutPositioning = 'ABSOLUTE'; ring.x = L; ring.y = T }
   return f
 }
 

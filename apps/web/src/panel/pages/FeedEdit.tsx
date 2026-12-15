@@ -55,7 +55,7 @@ export default function FeedEdit({ type }: { type: 'banner' | 'marquee' }) {
                 <Button size="sm" variant="ghost" icon={<ArrowDown />} aria-label="下移" disabled={i === items.length - 1} onClick={() => move(i, 1)} />
                 <Button size="sm" variant="ghost" icon={<Trash2 />} aria-label="刪除這一項" onClick={() => { setItems(items.filter((_, k) => k !== i)); setDirty(true) }} />
               </div>
-              <div className="card-b" style={{ display: 'grid', gridTemplateColumns: type === 'banner' ? '220px minmax(0,1fr)' : '1fr', gap: 16 }}>
+              <div className={`card-b feed-item${type === 'banner' ? ' has-img' : ''}`}>
                 {type === 'banner' && (
                   <div className="field">
                     <button type="button" className="media-tile" style={{ width: '100%', borderColor: err(i, 'mediaId') ? 'var(--danger)' : undefined }} onClick={() => setPick(i)} aria-label={it.media ? '更換圖片' : '選擇圖片'}>

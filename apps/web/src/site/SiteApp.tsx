@@ -199,7 +199,7 @@ function NewsList({ site }: { site: SiteInfo }) {
   return (
     <div className="zz-container zz-section" style={{ paddingTop: 'clamp(28px,5vw,56px)' }}>
       <h1>{title}</h1>{d?.term?.description && <p style={{ color: 'var(--zz-muted)' }}>{d.term.description}</p>}
-      <div className="zz-cards" style={{ marginTop: 24, ['--cols' as string]: 3 }}>
+      <div className="zz-cards zz-cols-3" style={{ marginTop: 24, ['--cols' as string]: 3 }}>
         {d?.items.map((it) => (
           <a key={it.id} className="zz-post" href={it.url} {...(it.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
             <div className="zz-post-img">{it.image && <img src={it.image.src} alt="" loading="lazy" />}</div>

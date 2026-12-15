@@ -87,8 +87,8 @@ export default function Revisions({ entity }: { entity: 'content' | 'template' }
           {!data?.currentId && data && data.items.length > 0 && <div className="notice warn" style={{ margin: 14 }}>目前的內容還沒有對應的版本（可能是在其他地方修改後還沒儲存），比較時以最新的版本為準。</div>}
           {view === 'visual' && a && me && (
             <div className="compare">
-              <div><div className="cap">第 {selItem?.no} 版・{a.title}</div><RenderFrame title={`第 ${selItem?.no} 版`} html={a.body.html} css={a.body.css} theme={me.site.theme} site={me.site.code} height={620} /></div>
-              <div><div className="cap">目前版本{cur ? `・${cur.title}` : ''}</div>{cur ? <RenderFrame title="目前版本" html={cur.body.html} css={cur.body.css} theme={me.site.theme} site={me.site.code} height={620} /> : <Empty icon={<History />} title="沒有可比較的目前版本" />}</div>
+              <div><div className="cap">第 {selItem?.no} 版・{a.title}</div><RenderFrame title={`第 ${selItem?.no} 版`} html={a.body.html} css={a.body.css} theme={me.site.theme} site={me.site.code} height={entity === 'template' ? 'auto' : 620} /></div>
+              <div><div className="cap">目前版本{cur ? `・${cur.title}` : ''}</div>{cur ? <RenderFrame title="目前版本" html={cur.body.html} css={cur.body.css} theme={me.site.theme} site={me.site.code} height={entity === 'template' ? 'auto' : 620} /> : <Empty icon={<History />} title="沒有可比較的目前版本" />}</div>
             </div>
           )}
           {view === 'text' && a && cur && (

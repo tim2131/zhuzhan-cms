@@ -128,3 +128,9 @@
 }
 .ed .gjs-block svg { fill: none !important; stroke: currentColor; }
 .ed .gjs-block svg * { fill: none; }
+/* 手機：上方工具列只留常用按鈕（儲存改成圖示），全部放得下、不會被切掉 */
+@media (max-width: 600px) {
+  .ed-top { gap: 2px; padding: 0 6px; }
+  .ed-top .spacer { display: none; }
+  .ed-title { min-width: 0; width: auto; flex: 1 1 60px; max-width: none; }
+}

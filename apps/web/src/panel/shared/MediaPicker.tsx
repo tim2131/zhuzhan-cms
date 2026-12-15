@@ -42,7 +42,7 @@ export default function MediaPicker({ onPick, onClose, accept = 'image', title =
         <input ref={file} type="file" hidden accept={accept === 'image' ? 'image/jpeg,image/png,image/gif,image/webp' : undefined} onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = '' }} />
         <Button size="sm" icon={<Upload />} onClick={() => file.current?.click()}>上傳新檔案</Button>
       </div>
-      <div className="dialog-b" style={{ padding: 0, display: 'grid', gridTemplateColumns: sel ? 'minmax(0,1fr) 280px' : '1fr', minHeight: 360 }}>
+      <div className={`dialog-b picker-body${sel ? ' has-sel' : ''}`}>
         <div style={{ overflowY: 'auto', maxHeight: '60vh' }}>
           {data && !data.items.length ? <Empty icon={<ImagePlus />} title="沒有符合的檔案">可以直接上傳新檔案。</Empty> : (
             <div className="media-grid">

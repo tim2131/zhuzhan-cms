@@ -278,8 +278,8 @@ export default function EditorPage({ kind }: { kind: Kind }) {
         </div>
         <span className="ed-sep hide-sm" />
         <Button icon={<Undo2 />} aria-label="復原（Ctrl+Z）" title="復原（Ctrl+Z）" disabled={!um?.hasUndo()} onClick={() => um?.undo()} />
-        <Button icon={<Redo2 />} aria-label="重做（Ctrl+Shift+Z）" title="重做" disabled={!um?.hasRedo()} onClick={() => um?.redo()} />
-        <Menu trigger={(p) => <button type="button" className="btn btn-icon" {...p} aria-label="更多"><ChevronDown /></button>}>
+        <Button className="hide-sm" icon={<Redo2 />} aria-label="重做（Ctrl+Shift+Z）" title="重做" disabled={!um?.hasRedo()} onClick={() => um?.redo()} />
+        <Menu trigger={(p) => <button type="button" className="btn btn-icon hide-sm" {...p} aria-label="更多"><ChevronDown /></button>}>
           {(close) => (<>
             <button className="menu-item" role="menuitem" onClick={() => { close(); void saveAsMine() }}><Star />把選取的元件存成「我的元件」</button>
             <button className="menu-item" role="menuitem" onClick={() => { close(); ed?.runCommand('core:component-outline'); ed?.Commands.isActive('core:component-outline') ? ed?.stopCommand('core:component-outline') : ed?.runCommand('core:component-outline') }}><Layers3 />顯示／隱藏元件框線</button>
@@ -287,10 +287,10 @@ export default function EditorPage({ kind }: { kind: Kind }) {
             <button className="menu-item danger" role="menuitem" onClick={() => { close(); void clearCanvas() }}><Eraser />清除畫布</button>
           </>)}
         </Menu>
-        <span className="ed-sep" />
+        <span className="ed-sep hide-sm" />
         <Button icon={<History />} className="hide-sm" onClick={() => leaveTo(revUrl)}>修訂版本{(content?.revisionCount ?? tpl?.revisionCount) ? <span className="num" style={{ opacity: .6 }}>　{content?.revisionCount ?? tpl?.revisionCount}</span> : null}</Button>
         <Button icon={<Eye />} onClick={preview}><span className="hide-sm">預覽</span></Button>
-        {canEdit && <Button className="btn-outline" icon={<Save />} disabled={!ed} onClick={() => save()} title="儲存（Ctrl+S）">儲存</Button>}
+        {canEdit && <Button className="btn-outline" icon={<Save />} disabled={!ed} onClick={() => save()} title="儲存（Ctrl+S）" aria-label="儲存"><span className="hide-sm">儲存</span></Button>}
         {canEdit && primary && <Button variant="primary" icon={primary.mode === 'submit' ? <Send /> : <Check />} onClick={() => startPublish(primary.mode)}>{primary.label}</Button>}
         <Button className="mobile-only" icon={<PanelRight />} aria-label="設定面板" onClick={() => setPanes(panes === 'right' ? '' : 'right')} />
       </header>

@@ -1623,7 +1623,7 @@
    "category_id": null,
    "featured_media_id": null,
    "seo": "{}",
-   "options": "{}",
+   "options": "{\"hideTitle\":true}",
    "show_from": null,
    "show_to": null,
    "review_status": "none",

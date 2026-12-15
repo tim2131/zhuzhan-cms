@@ -2,3 +2,4 @@ out/
 code*.js
 node_modules
 ext/
+out-prev/

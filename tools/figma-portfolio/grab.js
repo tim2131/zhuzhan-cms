@@ -61,6 +61,81 @@ async function load(p, st, D) {
   await p.waitForTimeout(250)
 }
 
+
+// ::before／::after（徽章的小圓點、輪播箭頭、區塊編號、裝飾線）在 DOM 裡沒有節點：換成真的元素，Figma 才畫得出來
+async function materialize(frame) {
+  await frame.evaluate(() => {
+    if (window.__pz) return; window.__pz = 1
+    const counters = {}
+    const bump = (spec, reset) => {
+      if (!spec || spec === 'none') return
+      const parts = spec.trim().split(/\s+/)
+      for (let i = 0; i < parts.length; i++) {
+        const name = parts[i], num = /^-?\d+$/.test(parts[i + 1] || '') ? +parts[++i] : (reset ? 0 : 1)
+        counters[name] = reset ? num : (counters[name] || 0) + num
+      }
+    }
+    const fmt = (n, style) => style === 'decimal-leading-zero' ? String(n).padStart(2, '0') : style === 'upper-roman' || style === 'lower-roman' ? String(n) : String(n)
+    const text = (content) => {
+      let out = '', ok = false
+      const re = /"((?:[^"\\]|\\.)*)"|counter\(\s*([\w-]+)\s*(?:,\s*([\w-]+))?\s*\)/g
+      let m
+      while ((m = re.exec(content))) { ok = true; out += m[1] !== undefined ? m[1].replace(/\\(.)/g, '$1') : fmt(counters[m[2]] || 0, m[3] || 'decimal') }
+      return ok ? out : null
+    }
+    const PROPS = ['display', 'position', 'top', 'right', 'bottom', 'left', 'width', 'height', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+      'background-color', 'background-image', 'background-size', 'background-position', 'background-repeat', 'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width', 'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
+      'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius', 'opacity', 'color',
+      'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'white-space', 'z-index', 'flex-grow', 'flex-shrink', 'flex-basis', 'align-self', 'order', 'box-shadow', '-webkit-text-stroke-width', '-webkit-text-stroke-color', 'text-transform', 'vertical-align']
+    const made = []
+    const els = [...document.querySelectorAll('body *')]
+    for (const el of els) {
+      const cs0 = getComputedStyle(el)
+      bump(cs0.counterReset, true); bump(cs0.counterIncrement, false)
+      if (/^(svg|path|g|circle|rect|line|polyline|polygon|use|img|input|select|textarea|iframe|br)$/i.test(el.tagName)) continue
+      for (const ps of ['::before', '::after']) {
+        const cs = getComputedStyle(el, ps)
+        if (!cs.content || cs.content === 'none' || cs.content === 'normal' || cs.display === 'none' || cs.visibility === 'hidden') continue
+        bump(cs.counterReset, true); bump(cs.counterIncrement, false)
+        const str = text(cs.content); if (str === null) continue
+        const w = parseFloat(cs.width) || 0, h = parseFloat(cs.height) || 0
+        const boxy = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.backgroundImage !== 'none' || ['Top', 'Right', 'Bottom', 'Left'].some((k) => parseFloat(cs['border' + k + 'Width']) > 0) || cs.boxShadow !== 'none'
+        if (!str.trim() && !boxy) continue
+        const sp = document.createElement('span'); sp.dataset.fname = ps === '::before' ? '裝飾（前）' : '裝飾（後）'
+        if (cs.transform && cs.transform !== 'none' && !str.trim()) {
+          // 旋轉過的線條（箭頭）：畫成 SVG
+          const bt = parseFloat(cs.borderTopWidth) || 0, br = parseFloat(cs.borderRightWidth) || 0, bb = parseFloat(cs.borderBottomWidth) || 0, bl = parseFloat(cs.borderLeftWidth) || 0
+          const bbx = cs.boxSizing === 'border-box', W = bbx ? w : w + bl + br, H = bbx ? h : h + bt + bb
+          const col = (k) => cs['border' + k + 'Color']
+          let body = ''
+          if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)') body += `<rect x="0" y="0" width="${W}" height="${H}" fill="${cs.backgroundColor}"/>`
+          if (bt) body += `<rect x="0" y="0" width="${W}" height="${bt}" fill="${col('Top')}"/>`
+          if (bb) body += `<rect x="0" y="${H - bb}" width="${W}" height="${bb}" fill="${col('Bottom')}"/>`
+          if (bl) body += `<rect x="0" y="0" width="${bl}" height="${H}" fill="${col('Left')}"/>`
+          if (br) body += `<rect x="${W - br}" y="0" width="${br}" height="${H}" fill="${col('Right')}"/>`
+          const ns = 'http://www.w3.org/2000/svg'
+          const svg = document.createElementNS(ns, 'svg')
+          svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('overflow', 'visible')
+          svg.innerHTML = `<g transform="translate(${W / 2} ${H / 2}) ${cs.transform.replace(/^matrix/, 'matrix')} translate(${-W / 2} ${-H / 2})">${body}</g>`
+          sp.appendChild(svg)
+          for (const k of ['display', 'position', 'top', 'right', 'bottom', 'left', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left', 'z-index', 'align-self', 'flex-shrink', 'opacity']) sp.style.setProperty(k, cs.getPropertyValue(k))
+          if (sp.style.display === 'inline') sp.style.display = 'inline-block'
+          sp.style.width = W + 'px'; sp.style.height = H + 'px'; sp.style.lineHeight = '0'
+          svg.style.display = 'block'
+        } else {
+          for (const k of PROPS) sp.style.setProperty(k, cs.getPropertyValue(k))
+          sp.style.boxSizing = cs.boxSizing
+          if (cs.transform && cs.transform !== 'none') sp.style.transform = cs.transform
+          sp.textContent = str
+        }
+        made.push([el, ps, sp])
+      }
+    }
+    for (const [el, ps, sp] of made) { if (ps === '::before') el.insertBefore(sp, el.firstChild); else el.appendChild(sp); el.setAttribute(ps === '::before' ? 'data-pzb' : 'data-pza', '') }
+    const st = document.createElement('style'); st.textContent = '[data-pzb]::before{content:none!important;display:none!important}[data-pza]::after{content:none!important;display:none!important}'; document.head.appendChild(st)
+  })
+}
+
 // 圖片／canvas → data URI（2 倍解析度），依 object-fit: cover 裁切；主頁面與預覽框（iframe）裡都要做
 async function inlineImages(frame) {
   await frame.evaluate(async () => {
@@ -122,6 +197,33 @@ async function inlineImages(frame) {
         await new Promise((res) => (img.complete ? res() : (img.onload = res)))
       } catch (e) {}
     }
+    // 放射／圓錐漸層（點點花紋、光暈）：Figma 沒有對應，畫成圖片；小尺寸重複的花紋只畫一格，Figma 用「並排」填滿
+    const raster = async (bg, w, h, scale) => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w * scale}" height="${h * scale}"><foreignObject width="${w}" height="${h}" transform="scale(${scale})"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;background:${bg.replace(/"/g, "'")}"></div></foreignObject></svg>`
+      const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+      await new Promise((r) => { im.onload = r; im.onerror = r; setTimeout(r, 3000) })
+      const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale)
+      try { c.getContext('2d').drawImage(im, 0, 0); return c.toDataURL('image/png') } catch (e) { return null }
+    }
+    for (const el of document.querySelectorAll('body *')) {
+      const cs = getComputedStyle(el); const bi = cs.backgroundImage
+      if (!bi || !/(radial|conic)-gradient/.test(bi) || el.dataset.bgdone) continue
+      const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) continue
+      const sz = cs.backgroundSize.split(' ').map((v) => parseFloat(v))
+      if (sz.length === 2 && sz[0] > 0 && sz[1] > 0 && sz[0] <= 200 && sz[1] <= 200 && cs.backgroundRepeat.startsWith('repeat')) {
+        const uri = await raster(`${bi} 0 0/${sz[0]}px ${sz[1]}px`, sz[0], sz[1], 4)
+        if (uri) { el.dataset.tile = JSON.stringify({ src: uri, w: sz[0], h: sz[1], s: 4 }); el.style.backgroundImage = 'none'; el.dataset.bgdone = '1' }
+        continue
+      }
+      const uri = await raster(`${bi}`.replace(/;/g, ''), r.width, r.height, Math.min(2, 2400 / r.width))
+      if (!uri) continue
+      const img = document.createElement('img'); img.src = uri; img.alt = ''; img.dataset.fname = '漸層背景'
+      img.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;z-index:-2;pointer-events:none;border-radius:inherit'
+      if (cs.position === 'static') el.style.position = 'relative'
+      el.style.isolation = 'isolate'; el.style.backgroundImage = 'none'; el.dataset.bgdone = '1'
+      el.insertBefore(img, el.firstChild)
+      await new Promise((res) => (img.complete ? res() : (img.onload = res)))
+    }
     // CSS 背景圖（url）：換成一張真的圖片放在最底層
     for (const el of document.querySelectorAll('body *')) {
       const bi = getComputedStyle(el).backgroundImage
@@ -136,7 +238,7 @@ async function inlineImages(frame) {
         const uri = await original(im.src)
         if (uri) {
           const img = document.createElement('img'); img.src = uri; img.alt = ''; img.dataset.fname = '背景圖'
-          img.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;object-fit:${cs.backgroundSize};z-index:-1;pointer-events:none;border-radius:inherit`
+          img.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;object-fit:${cs.backgroundSize};z-index:-2;pointer-events:none;border-radius:inherit`
           if (cs.position === 'static') el.style.position = 'relative'
           el.style.isolation = 'isolate'; el.style.backgroundImage = 'none'; el.dataset.bgdone = '1'
           el.insertBefore(img, el.firstChild)
@@ -169,7 +271,7 @@ async function inlineImages(frame) {
       } catch (e) { continue }
       let url; try { url = c.toDataURL(sz[0] === 'cover' ? 'image/jpeg' : 'image/png', 0.86) } catch (e) { continue }
       const img = document.createElement('img'); img.src = url; img.alt = ''; img.dataset.fname = '背景圖'
-      img.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;z-index:-1;pointer-events:none;border-radius:inherit`
+      img.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;object-fit:fill;z-index:-2;pointer-events:none;border-radius:inherit`
       if (cs.position === 'static') el.style.position = 'relative'
       el.style.isolation = 'isolate'
       el.style.backgroundImage = 'none'; el.dataset.bgdone = '1'
@@ -215,7 +317,7 @@ async function grabFrames(p) {
       continue
     }
     const fr = await el.contentFrame(); if (!fr) continue
-    await inlineImages(fr)
+    await materialize(fr).catch(() => {}); await inlineImages(fr)
     await fr.addScriptTag({ content: LIB })
     const tree = await fr.evaluate(() => window.__X.grab(document.body))
     const key = '__iframe' + (i++)
@@ -274,7 +376,7 @@ function attachFrames(n, frames) {
         toTop = await p.evaluate(() => { const t = document.querySelector('.zz-totop'); return t ? t.outerHTML : null })
         await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300)
       }
-      dbg('links'); await inlineImages(p.mainFrame()); dbg('images')
+      dbg('links'); await materialize(p.mainFrame()); await inlineImages(p.mainFrame()); dbg('images')
       const frames = await grabFrames(p); dbg('frames')
       // 整頁擷取：把視窗拉到整頁高度（量到高度不再變為止）；全螢幕工具維持一個螢幕高
       if (!fixed) {
@@ -295,7 +397,7 @@ function attachFrames(n, frames) {
         const t = document.createElement('template'); t.innerHTML = arrow.trim(); b.appendChild(t.content.firstElementChild)
         const st = document.createElement('style'); st.textContent = '.zz-totop::before{display:none!important}'; document.head.appendChild(st)
         b.dataset.fname = '回到頂端'
-        b.style.cssText = `position:absolute;right:20px;top:${Math.round(ft.getBoundingClientRect().top + scrollY - 46 - 20)}px`
+        b.style.cssText = `position:absolute;right:20px;top:${Math.round(ft.getBoundingClientRect().bottom + scrollY - 46 - 20)}px`
         root.style.position = 'relative'; root.appendChild(b)
       }, [toTop, ARROW])
       await p.addScriptTag({ content: LIB })

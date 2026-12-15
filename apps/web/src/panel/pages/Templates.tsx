@@ -44,7 +44,7 @@ export default function Templates() {
           {can('post.template') && <button role="tab" className="tab" aria-selected={type === 'post'} onClick={() => { setType('post'); setSel([]) }}>文章模板</button>}
         </div>
         <div className="toolbar"><div className="search"><Search /><label className="sr-only" htmlFor="tp-q">搜尋模板</label><input id="tp-q" className="input input-sm" placeholder="搜尋模板名稱（可以含括號等符號）" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
-        <div className="table-wrap"><table className="table">
+        <div className="table-wrap"><table className="table t-tpl">
           <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.map((i) => i.id) : [])} /></th><th>名稱</th><th>狀態</th><th>建立者</th><th>更新</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
           <tbody>
             {loading && !data ? <SkeletonRows cols={6} /> : items.map((t) => (

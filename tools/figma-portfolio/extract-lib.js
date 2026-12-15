@@ -14,6 +14,9 @@ window.__X = (function () {
   const zp = v => (parseFloat(v) || 0) * Z
   function col(c) {
     if (!c || c === 'transparent') return null
+    // color-mix() 之類算出來的是 color(srgb r g b / a)，數值 0～1
+    const cm = c.match(/color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+%?))?\)/)
+    if (cm) { let a = cm[4] === undefined ? 1 : /%$/.test(cm[4]) ? parseFloat(cm[4]) / 100 : +cm[4]; if (a <= 0.01) return null; return [+(+cm[1]).toFixed(4), +(+cm[2]).toFixed(4), +(+cm[3]).toFixed(4), +a.toFixed(3)] }
     const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null
     const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number)
     const a = p.length > 3 ? p[3] : 1
@@ -35,8 +38,9 @@ window.__X = (function () {
     // 只給螢幕報讀器的文字（sr-only：裁成 1px）畫面上看不到，不要
     if (cs.clip === 'rect(0px, 0px, 0px, 0px)' || cs.clipPath === 'inset(50%)') return false
     const r = el.getBoundingClientRect()
-    if (r.width <= 1.5 && r.height <= 1.5) return false
-    return r.width > 0.5 && r.height > 0.5
+    if (r.width <= 1.5 && r.height <= 1.5 && !(cs.overflow === 'visible' && el.children.length)) return false
+    // 高度 0 但裡面有絕對定位內容的容器（例如編輯器的畫布外框）也要往下找
+    return (r.width > 0.5 && r.height > 0.5) || (cs.overflow === 'visible' && el.children.length > 0)
   }
   // 字型：照網站實際用的字型家族（Figma 端用同名的 Google 字型重建，換行才會一樣）
   const FAMS = ['Noto Sans TC', 'Noto Serif TC', 'LXGW WenKai TC', 'Inter', 'JetBrains Mono']
@@ -54,6 +58,7 @@ window.__X = (function () {
     const w = +cs.fontWeight
     const f = { z: +zp(cs.fontSize).toFixed(2), w: w >= 800 ? 'x' : w >= 600 ? 'b' : w >= 500 ? 'm' : 'r', c: col(cs.color) }
     const ff = fam(cs.fontFamily); if (ff !== 'Noto Sans TC') f.ff = ff
+    const sw = zp(cs.webkitTextStrokeWidth); if (sw > 0) f.st = { w: +sw.toFixed(2), c: col(cs.webkitTextStrokeColor) }
     const lh = cs.lineHeight === 'normal' ? null : zp(cs.lineHeight); if (lh) f.l = +lh.toFixed(2)
     const ls = zp(cs.letterSpacing); if (ls) f.k = +ls.toFixed(2)
     if (cs.textAlign === 'center' || cs.textAlign === 'right' || cs.textAlign === 'end') f.a = cs.textAlign === 'end' ? 'right' : cs.textAlign
@@ -231,6 +236,7 @@ window.__X = (function () {
         if (stops.length >= 2) n.gr = { a: ang, s: stops }
       }
     }
+    if (el.dataset && el.dataset.tile) { const t = JSON.parse(el.dataset.tile); n.tile = t }
     const bw = [zp(cs.borderTopWidth), zp(cs.borderRightWidth), zp(cs.borderBottomWidth), zp(cs.borderLeftWidth)].map(v => +v.toFixed(2))
     if (bw.some(v => v > 0)) {
       const bc = [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].map(col)
@@ -250,15 +256,50 @@ window.__X = (function () {
     if (/(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 2) n.sx = 1
     const tag = el.tagName
     // 原生表單元件
+    // 自訂樣式的開關（appearance: none 的 checkbox，圓點用 ::after 畫）：照實際的底色、圓角與圓點位置畫
+    if (tag === 'INPUT' && (el.type === 'checkbox' || el.type === 'radio') && (cs.appearance === 'none' || cs.webkitAppearance === 'none')) {
+      const kids = []
+      for (const ps of ['::before', '::after']) {
+        const p = getComputedStyle(el, ps)
+        if (!p.content || p.content === 'none' || p.display === 'none') continue
+        const w = zp(p.width), h = zp(p.height); if (!w || !h) continue
+        let tx = 0, ty = 0; const m = (p.transform || '').match(/matrix\(([^)]+)\)/); if (m) { const v = m[1].split(',').map(Number); tx = v[4]; ty = v[5] }
+        const k = { t: 'F', n: '開關圓點', x: +(zp(p.left) + zp(cs.borderLeftWidth) + tx).toFixed(1), y: +(zp(p.top) + zp(cs.borderTopWidth) + ty).toFixed(1), w: +w.toFixed(1), h: +h.toFixed(1), abs: 1 }
+        const b = col(p.backgroundColor); if (b) k.bg = b
+        const rr = zp(p.borderTopLeftRadius); if (rr) k.r = [rr, rr, rr, rr].map(v => Math.min(v, w / 2))
+        const sh = shadow(p.boxShadow); if (sh && sh.c) k.sh = sh
+        kids.push(k)
+      }
+      if (kids.length) n.c = kids
+      n.n = el.type === 'checkbox' ? '開關' : '選項'
+      return n
+    }
+    if (tag === 'INPUT' && el.type === 'range') {
+      const min = +el.min || 0, max = el.max === '' ? 100 : +el.max, v = +el.value
+      n.k = 'range'; n.pct = max > min ? Math.max(0, Math.min(1, (v - min) / (max - min))) : 0
+      n.ac = col(cs.accentColor && cs.accentColor !== 'auto' ? cs.accentColor : 'rgb(0, 117, 255)')
+      return n
+    }
+    if (tag === 'INPUT' && el.type === 'color') {
+      n.k = 'color'; n.sw = el.value
+      n.pl = +zp(cs.paddingLeft).toFixed(1); n.pt = +zp(cs.paddingTop).toFixed(1)
+      return n
+    }
     if (tag === 'INPUT' && (el.type === 'checkbox' || el.type === 'radio')) {
       n.k = el.type; if (el.checked) n.on = 1; if (el.disabled) n.dis = 1
       return n
     }
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
       n.k = tag === 'SELECT' ? 'select' : 'input'
-      let v = tag === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].text : '') : (el.type === 'password' ? '••••••••••' : el.value)
+      let v = tag === 'SELECT' ? (el.selectedOptions[0] ? el.selectedOptions[0].text : '') : (el.type === 'password' ? (el.value ? '•'.repeat(Math.min(el.value.length, 16)) : '') : el.value)
       let ph = false
       if (!v && el.placeholder) { v = el.placeholder; ph = true }
+      if (tag === 'INPUT' && (el.type === 'datetime-local' || el.type === 'time')) {
+        n.dt = 1; ph = false
+        const fmtT = (t) => { const [h, m] = t.split(':').map(Number); return (h < 12 ? '上午 ' : '下午 ') + String(h % 12 === 0 ? 12 : h % 12).padStart(2, '0') + ':' + String(m).padStart(2, '0') }
+        if (el.type === 'time') v = el.value ? fmtT(el.value) : '-- --:--'
+        else if (el.value) { const [d0, t0] = el.value.split('T'); v = d0.replace(/-/g, '/') + ' ' + fmtT(t0) } else v = '年/月/日 -- --:--'
+      }
       if (tag === 'INPUT' && el.type === 'date') {
         // 日期欄：照台灣使用者的瀏覽器（繁體中文）顯示「年/月/日」與日曆圖示
         n.dt = 1

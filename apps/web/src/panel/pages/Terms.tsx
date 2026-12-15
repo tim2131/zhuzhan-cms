@@ -38,7 +38,7 @@ export default function Terms() {
       <div className="card">
         <div className="tabs" role="tablist" style={{ padding: '0 10px' }}>{(Object.keys(LABEL) as Tax[]).map((t) => <button key={t} role="tab" className="tab" aria-selected={tax === t} onClick={() => { setTax(t); setSel([]); setQ('') }}>{LABEL[t]}</button>)}</div>
         <div className="toolbar"><div className="search"><Search /><label className="sr-only" htmlFor="tm-q">搜尋</label><input id="tm-q" className="input input-sm" placeholder="搜尋名稱或代稱" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
-        <div className="table-wrap"><table className="table">
+        <div className="table-wrap"><table className="table t-terms">
           <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.filter((i) => !i.locked).every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.filter((i) => !i.locked).map((i) => i.id) : [])} /></th><th>名稱</th><th>代稱</th><th>說明</th><th style={{ textAlign: 'right' }}>數量</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
           <tbody>
             {loading && !data ? <SkeletonRows cols={6} /> : items.map((t) => (

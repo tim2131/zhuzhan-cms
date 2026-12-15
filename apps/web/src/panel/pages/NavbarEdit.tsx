@@ -99,7 +99,7 @@ export default function NavbarEdit() {
             <div className="row" style={{ gap: 6 }}><b className="truncate">{n.title}</b><span className="badge no-dot" style={{ height: 20 }}>{TYPE[n.type].replace('（不能點）', '')}</span>{n.target?.hidden && <span className="badge warn" title={n.target.hidden}>前台已隱藏</span>}</div>
             <div className="muted truncate" style={{ fontSize: 12.5 }}>{n.type === 'url' ? n.url : n.type === 'heading' ? (n.children.length ? '展開子選單' : '沒有子項目，前台不會顯示') : n.target ? `${n.target.title}${n.target.hidden ? `：${n.target.hidden}` : ''}` : '請選擇目標'}</div>
           </div>
-          <div className="row" style={{ gap: 0 }}>
+          <div className="row tree-acts" style={{ gap: 0 }}>
             <Button size="sm" variant="ghost" icon={<ArrowUp />} aria-label={`「${n.title}」上移`} disabled={f.i === 0} onClick={() => move(n.key, -1)} />
             <Button size="sm" variant="ghost" icon={<ArrowDown />} aria-label={`「${n.title}」下移`} disabled={f.i === f.list.length - 1} onClick={() => move(n.key, 1)} />
             <Button size="sm" variant="ghost" icon={<IndentIncrease />} aria-label={`「${n.title}」放到上一項底下`} disabled={f.i === 0 || d >= 3} onClick={() => indent(n.key)} />

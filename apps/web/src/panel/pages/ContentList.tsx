@@ -96,13 +96,13 @@ export default function ContentList({ kind }: { kind: Kind }) {
           <table className="table">
             <thead><tr>
               <th className="col-check"><input type="checkbox" aria-label="全選這一頁" checked={allSel} onChange={(e) => setSel(e.target.checked ? items.map((i) => i.id) : [])} /></th>
-              <th>標題</th><th>狀態</th>{kind === 'post' && <th>分類</th>}<th>作者</th><th>{inTrash ? '刪除時間' : '更新'}</th>{kind === 'post' && !inTrash && <th style={{ textAlign: 'right' }}>瀏覽</th>}<th className="col-actions"><span className="sr-only">操作</span></th>
+              <th>標題</th><th>狀態</th>{kind === 'post' && <th className="hide-sm">分類</th>}<th className="hide-sm">作者</th><th className="hide-sm">{inTrash ? '刪除時間' : '更新'}</th>{kind === 'post' && !inTrash && <th className="hide-sm" style={{ textAlign: 'right' }}>瀏覽</th>}<th className="col-actions"><span className="sr-only">操作</span></th>
             </tr></thead>
             <tbody>
               {loading && !data ? <SkeletonRows cols={kind === 'post' ? 8 : 6} /> : items.map((i) => (
                 <tr key={i.id} className={sel.includes(i.id) ? 'is-selected' : ''}>
                   <td className="col-check"><input type="checkbox" aria-label={`選取「${i.title}」`} checked={sel.includes(i.id)} onChange={(e) => setSel(e.target.checked ? [...sel, i.id] : sel.filter((x) => x !== i.id))} /></td>
-                  <td style={{ minWidth: 260 }}>
+                  <td className="title-td" style={{ minWidth: 260 }}>
                     <div className="title-cell row" style={{ gap: 6 }}>
                       {i.isHome && <Home size={14} aria-label="網站首頁" style={{ color: 'var(--brand)', flex: 'none' }} />}
                       {i.kind === 'link' && <Link2 size={14} aria-label="外部連結" className="faint" style={{ flex: 'none' }} />}
@@ -115,10 +115,10 @@ export default function ContentList({ kind }: { kind: Kind }) {
                     {i.status === 'rejected' && i.rejectReason && <div className="sub" style={{ color: 'var(--danger)' }}>退回原因：{i.rejectReason}</div>}
                   </td>
                   <td><StatusBadge status={i.status} /></td>
-                  {kind === 'post' && <td className="muted">{i.category?.name ?? '—'}</td>}
-                  <td className="muted" style={{ whiteSpace: 'nowrap' }}>{i.author.name || '—'}</td>
-                  <td className="muted num" style={{ whiteSpace: 'nowrap' }} title={i.updatedAt ?? ''}>{ago(inTrash ? i.deletedAt : i.updatedAt)}</td>
-                  {kind === 'post' && !inTrash && <td className="muted num" style={{ textAlign: 'right' }}>{i.views.toLocaleString('zh-TW')}</td>}
+                  {kind === 'post' && <td className="muted hide-sm">{i.category?.name ?? '—'}</td>}
+                  <td className="muted hide-sm" style={{ whiteSpace: 'nowrap' }}>{i.author.name || '—'}</td>
+                  <td className="muted num hide-sm" style={{ whiteSpace: 'nowrap' }} title={i.updatedAt ?? ''}>{ago(inTrash ? i.deletedAt : i.updatedAt)}</td>
+                  {kind === 'post' && !inTrash && <td className="muted num hide-sm" style={{ textAlign: 'right' }}>{i.views.toLocaleString('zh-TW')}</td>}
                   <td className="col-actions">
                     <div className="row-actions">
                       {inTrash ? (<>

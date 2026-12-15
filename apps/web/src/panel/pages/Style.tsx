@@ -74,7 +74,7 @@ export default function StylePage() {
       </div>
       {mode === 'basic' && <section className="card" style={{ marginBottom: 16 }}>
         <div className="card-h"><Sparkles size={18} className="faint" /><h2>風格預設</h2><span className="help">各種網站都有適合的起點</span></div>
-        <div className="card-b" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 10 }}>
+        <div className="card-b preset-grid">
           {THEME_PRESETS.map((p) => (
             <Button plain key={p.key} className="demo-acc" onClick={() => applyPreset(p.key)} aria-label={`套用「${p.name}」`}>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', textAlign: 'left' }}>

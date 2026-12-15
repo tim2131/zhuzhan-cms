@@ -35,7 +35,7 @@ export default function Logs() {
           <span className="muted">～</span>
           <label className="sr-only" htmlFor="lg-t">結束日期</label><input id="lg-t" type="date" className="input input-sm" style={{ width: 'auto' }} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
         </div>
-        <div className="table-wrap"><table className="table">
+        <div className="table-wrap"><table className="table t-logs">
           <thead><tr><th>時間</th><th>操作者</th><th>動作</th><th>對象</th><th>IP</th></tr></thead>
           <tbody>{loading && !data ? <SkeletonRows cols={5} rows={8} /> : data?.items.map((l) => (
             <tr key={l.id} onClick={() => l.detail ? setOpen(l) : undefined} style={{ cursor: l.detail ? 'pointer' : undefined }}>

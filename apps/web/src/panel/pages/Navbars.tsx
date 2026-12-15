@@ -30,7 +30,7 @@ export default function Navbars() {
         <div><h1>導覽列</h1><p className="desc">網站上方的選單。這裡管理選單項目，頁首放哪一組導覽列在「頁首與頁尾」設定。</p></div>
         <div className="actions"><Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>新增導覽列</Button></div>
       </div>
-      <div className="card"><div className="table-wrap"><table className="table">
+      <div className="card"><div className="table-wrap"><table className="table t-nav">
         <thead><tr><th>名稱</th><th>狀態</th><th>項目</th><th>使用位置</th><th>建立</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
         <tbody>
           {loading && !data ? <SkeletonRows cols={6} rows={2} /> : data?.items.map((n) => (

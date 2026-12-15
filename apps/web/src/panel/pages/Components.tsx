@@ -31,7 +31,7 @@ export default function Components() {
           return (
             <section key={cat} className="card">
               <div className="card-h"><h2>{label}</h2><span className="spacer" /><Button size="sm" onClick={() => set(comps.map((c) => c.key), { enabled: true, editor: true, render: true })}>全部開啟</Button></div>
-              <div className="table-wrap"><table className="table"><thead><tr><th>元件</th><th>啟用</th><th>編輯器可用</th><th>前台顯示</th></tr></thead><tbody>
+              <div className="table-wrap"><table className="table t-comp"><thead><tr><th>元件</th><th>啟用</th><th>編輯器可用</th><th>前台顯示</th></tr></thead><tbody>
                 {comps.map((c) => { const v = site.items[c.key]; return (
                   <tr key={c.key}>
                     <td><b>{c.label}</b><div className="sub mono">{c.key}</div></td>

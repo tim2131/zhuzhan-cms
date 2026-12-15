@@ -27,7 +27,7 @@
 .zz-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .zz-row-37 { grid-template-columns: minmax(0, 3fr) minmax(0, 7fr); }
 .zz-col { min-width: 0; }
-@media (max-width: 900px) { .zz-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 三欄在平板維持三欄（改兩欄會剩一張孤單的卡片），手機才變一欄 */
 @media (max-width: 640px) { .zz-row-2, .zz-row-3, .zz-row-37 { grid-template-columns: minmax(0, 1fr); } }
 .zz-center { text-align: center; }
 .zz-center.zz-btns, .zz-btns.zz-center { justify-content: center; }
@@ -198,8 +198,8 @@
 .zz-cards-head h2 { margin: 0; }
 .zz-cards-head a { margin-left: auto; font-weight: 600; white-space: nowrap; }
 .zz-cards { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: clamp(14px, 2.4vw, 24px); }
-@media (max-width: 900px) { .zz-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .zz-cards { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .zz-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .zz-cards.zz-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .zz-cards, .zz-cards.zz-cols-3 { grid-template-columns: minmax(0, 1fr); } }
 .zz-post { display: flex; flex-direction: column; border: 1px solid var(--zz-border); border-radius: var(--zz-radius); overflow: hidden; background: var(--zz-bg); color: var(--zz-text) !important; text-decoration: none !important; transition: transform .2s, box-shadow .2s; height: 100%; }
 .zz-post:hover { transform: translateY(-3px); box-shadow: 0 16px 32px -16px rgba(0,0,0,.25); }
 .zz-post-img { aspect-ratio: 16 / 9; background: var(--zz-surface); overflow: hidden; }
@@ -277,7 +277,9 @@
 .zz-step-when { display: block; font-size: .82em; font-weight: 700; letter-spacing: .1em; color: var(--zz-primary); margin-bottom: 6px; }
 .zz-steps h3 { margin-bottom: .3em; }
 .zz-steps p { color: var(--zz-muted); }
-@media (max-width: 640px) { .zz-steps li { padding: 0 0 24px 24px; border-top: 0; border-left: 1px solid var(--zz-border); } .zz-steps li::before { top: 4px; left: -6px; } }
+/* 時間軸：四項以內排成同一列（平板不會剩一項掉到下一列），手機改直排 */
+.zz-steps:not(:has(> li:nth-child(5))) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@media (max-width: 640px) { .zz-steps, .zz-steps:not(:has(> li:nth-child(5))) { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; } .zz-steps li { padding: 0 0 24px 24px; border-top: 0; border-left: 1px solid var(--zz-border); } .zz-steps li::before { top: 4px; left: -6px; } }
 .zz-team { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: clamp(16px, 3vw, 32px); }
 .zz-person img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: var(--zz-radius); display: block; margin-bottom: 14px; }
 .zz-person h3 { margin-bottom: 2px; } .zz-person span { color: var(--zz-primary); font-weight: 600; font-size: .9em; } .zz-person p { color: var(--zz-muted); margin-top: 8px; }
@@ -306,3 +308,25 @@
 .zz-site input, .zz-site select, .zz-site textarea { background: var(--zz-bg); color: var(--zz-text); border-color: var(--zz-border); }
 .zz-tone-dark { background: #111; color: #f3efe6; }
 .zz-tone-dark h2, .zz-tone-dark h3, .zz-tone-dark p { color: inherit; }
+
+/* 斷行：段落避免最後一行只剩一兩個字，標題各行長度平均 */
+.zz-site p, .zz-site li, .zz-site .zz-post-ex { text-wrap: pretty; }
+.zz-site h1, .zz-site h2, .zz-site h3, .zz-site .zz-post-title, .zz-site .zz-slide-cap { text-wrap: balance; }
+
+/* 文章內文：內文區塊（由編輯器做的段落）不再另外加區塊上下留白，標題、主圖、內文、標籤之間的距離一致 */
+.zz-article .zz-section { padding-block: 0; }
+.zz-article .zz-section + .zz-section { margin-top: 32px; }
+.zz-article .zz-section .zz-container { padding-inline: 0; max-width: none; }
+.zz-article .zz-figure { margin-block: 24px 0; }
+
+/* 卡片：圖片同一個比例、跟標題之間有距離；同一排的卡片一樣高 */
+.zz-card .zz-figure { margin: 0 0 14px; }
+.zz-card .zz-figure img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.zz-row:has(> .zz-col > .zz-card) { align-items: stretch; }
+
+/* 商品：電腦四欄（三件時三欄），平板與手機兩欄，不會剩一件孤單掉到下一列 */
+.zz-products { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.zz-products:not(:has(> :nth-child(4))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 999px) { .zz-products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+.zz-cards-head { flex-wrap: wrap; row-gap: 8px; }
+.zz-cards-head > div:first-child, .zz-cards-head h2 { flex: 0 1 auto; min-width: 0; }

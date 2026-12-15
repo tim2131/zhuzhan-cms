@@ -27,7 +27,7 @@ export default function Sites() {
         <div><h1>多站台</h1><p className="desc">一個後台管理好幾個網站。每個子站台有自己的帳號、內容與樣式；網址是 /t/站台代號。</p></div>
         <div className="actions"><Button variant="primary" icon={<Plus />} onClick={() => setEdit('new')}>新增站台</Button></div>
       </div>
-      <div className="card"><div className="table-wrap"><table className="table">
+      <div className="card"><div className="table-wrap"><table className="table t-sites">
         <thead><tr><th>站台</th><th>網址</th><th>狀態</th><th style={{ textAlign: 'right' }}>帳號</th><th style={{ textAlign: 'right' }}>內容</th><th>負責人</th><th>建立</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
         <tbody>{data?.items.map((s) => (
           <tr key={s.id}>

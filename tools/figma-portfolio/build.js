@@ -24,7 +24,8 @@ if (mode === 'build') {
     states.push(d)
   }
   // 圖片 data URI 抽出來共用（LOGO 在每張畫面都有）
-  const walk = n => { if (n.src && n.src.startsWith('data:')) { const key = 'img' + crypto.createHash('md5').update(n.src).digest('hex').slice(0, 10); images[key] = n.src.split(',')[1]; n.src = key } (n.c || []).forEach(walk) }
+  const pick = (src) => { const key = 'img' + crypto.createHash('md5').update(src).digest('hex').slice(0, 10); images[key] = src.split(',')[1]; return key }
+  const walk = n => { if (n.src && n.src.startsWith('data:')) n.src = pick(n.src); if (n.tile && n.tile.src && n.tile.src.startsWith('data:')) n.tile.src = pick(n.tile.src); (n.c || []).forEach(walk) }
   states.forEach(d => walk(d.root))
   const what = ROLE[arg] || (arg === 'all' ? '全部' : arg)
   batch = { label: what + ' · ' + devs.map(d => ({ d: '桌機', t: '平板', p: '手機' })[d]).join('／') + ' ' + states.length + ' 張', states, images }

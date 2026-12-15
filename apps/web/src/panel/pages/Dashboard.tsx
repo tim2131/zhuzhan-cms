@@ -42,7 +42,7 @@ export default function Dashboard() {
           ))}
         </div>
       )}
-      <div className="grid-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(180px, 1fr))`, marginBottom: 16 }}>
+      <div className="stat-grid" style={{ marginBottom: 16 }}>
         {stats.map((s) => {
           const inner = <div className="stat"><span className="k">{s.icon}{s.k}</span><span className="v">{s.v === undefined ? <span className="skeleton" style={{ display: 'block', width: 60, height: 28 }} /> : s.v.toLocaleString('zh-TW')}</span></div>
           return s.to ? <Link key={s.k} to={s.to} className="card" style={{ color: 'inherit', textDecoration: 'none' }}>{inner}</Link> : <div key={s.k} className="card">{inner}</div>

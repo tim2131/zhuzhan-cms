@@ -51,7 +51,7 @@ export default function Users() {
           <label className="sr-only" htmlFor="us-r">角色</label><select id="us-r" className="select input-sm" style={{ width: 'auto' }} value={role} onChange={(e) => setRole(e.target.value)}><option value="">所有角色</option>{(['super', 'admin', 'user', 'rescue'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
           <div className="chips">{[['', '全部'], ['active', '啟用'], ['disabled', '停用'], ['locked', '鎖定中']].map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={status === v} onClick={() => setStatus(v)}>{l}</button>)}</div>
         </div>
-        <div className="table-wrap"><table className="table">
+        <div className="table-wrap"><table className="table t-users">
           <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.map((i) => i.id) : [])} /></th><th>姓名／帳號</th><th>電子信箱</th><th>角色</th><th>狀態</th><th>最後登入</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
           <tbody>{loading && !data ? <SkeletonRows cols={7} /> : items.map((u) => (
             <tr key={u.id} className={sel.includes(u.id) ? 'is-selected' : ''}>

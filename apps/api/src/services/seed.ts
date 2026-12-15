@@ -204,7 +204,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   const home = await P('首頁', 'home', HOME(bannerRes.insertId, marqRes.insertId), { days: 3, featured: 'share.jpg', seo: { description: '港町美術館：倉庫改建的美術館，展覽、活動、參觀資訊與教育推廣。' } })
   const about = await P('關於美術館', 'about', ABOUT, { days: 120, featured: 'about.jpg', options: { hideTitle: true } })
   const visit = await P('參觀資訊', 'visit', VISIT, { days: 60, options: { hideTitle: true }, seo: { description: '開放時間、票價、交通與無障礙服務。' } })
-  const faq = await P('常見問題', 'faq', FAQ, { days: 80 })
+  const faq = await P('常見問題', 'faq', FAQ, { days: 80, options: { hideTitle: true } })
   const contact = await P('聯絡我們', 'contact', CONTACT, { days: 200, options: { hideTitle: true } })
   const festival = await P('2027 港町光影藝術節', 'festival', FESTIVAL, { days: 5, featured: 'festival.jpg', options: { hideTitle: true }, seo: { title: '2027 港町光影藝術節｜三十個夜晚，八處展點', description: '港邊整排倉庫都會亮起來：倉庫投影、碼頭聲景與親子光影工作坊，戶外展點免費。' } })
   await P('2027 年度展覽預告（規劃中）', 'season-2027', X.display('2027', '年度展覽預告', '內容規劃中，預計 2 月公開。'), { vis: 'draft', days: 2 })
