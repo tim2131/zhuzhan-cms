@@ -1209,7 +1209,10 @@
    "historyMax": 4,
    "outputHtmlMax": 60000,
    "actionsMax": 8,
-   "timeoutSec": 55
+   "timeoutSec": 55,
+   "maxConcurrent": 2,
+   "queueWaitSec": 20,
+   "requestSec": 66
   },
   "actionTypes": [
    "replace_page",

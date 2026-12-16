@@ -21,5 +21,6 @@ return [
         'models' => ['AI_GEMINI_MODELS' => (string) env('AI_GEMINI_MODELS', ''), 'AI_GROQ_MODELS' => (string) env('AI_GROQ_MODELS', ''), 'AI_OPENROUTER_MODELS' => (string) env('AI_OPENROUTER_MODELS', '')],
         'mock' => filter_var(env('AI_MOCK', false), FILTER_VALIDATE_BOOL),
         'global_per_day' => env('AI_GLOBAL_PER_DAY'),
+        'max_concurrent' => env('AI_MAX_CONCURRENT'),
     ],
 ];

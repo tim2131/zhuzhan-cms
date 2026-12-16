@@ -25,6 +25,13 @@ class AiController extends Controller
         return ['items' => array_map(fn ($r) => ['at' => J::iso($r['created_at']), 'user' => $r['name'] ?? '已刪除的使用者', 'provider' => $r['provider'], 'model' => $r['model'], 'promptVersion' => $r['prompt_version'], 'ok' => (bool) $r['ok'], 'ms' => (int) $r['ms']], $rows)];
     }
 
+    /** 排隊與產生進度（前端每秒查一次）：只看得到自己沙盒的項目 */
+    public function job(string $id)
+    {
+        if (!Ai::validJobId($id)) throw ApiError::notFound('找不到這次的 AI 請求');
+        return Ai::jobStatus($this->ctx, $id) ?? throw ApiError::notFound('找不到這次的 AI 請求');
+    }
+
     public function assist()
     {
         $ctx = $this->ctx;
@@ -82,18 +89,26 @@ class AiController extends Controller
 
         $p = $providers[$pk];
         // 免費模型可能要想很久：這個請求放寬執行時間（其他 API 維持 php.ini 的 30 秒）
-        @set_time_limit(90);
+        @set_time_limit(100);
+        $deadline = microtime(true) + $L['requestSec'];
+        // 排隊：同時產生的人數有上限，前端用 jobId 輪詢顯示排隊與進度
+        $job = Ai::jobCreate($ctx, $data['jobId'] ?? null);
+        $lock = Ai::jobAcquire($job, $L['queueWaitSec']);
         $sid = $ctx->siteId();
         $media = array_map(fn ($m) => ['src' => "/api/media/{$m['id']}/file", 'alt' => mb_substr(preg_replace('/\s+/u', ' ', (string) ($m['alt'] ?: $m['name'])), 0, 60)],
             Db::q("SELECT id, name, alt FROM media WHERE site_id = ? AND mime LIKE 'image/%' ORDER BY id DESC LIMIT 24", [$sid]));
         $in = ['prompt' => $prompt, 'kind' => $kind, 'title' => (string) $title, 'target' => $target, 'pageHtml' => $pageHtml, 'selectedHtml' => $selectedHtml, 'attachments' => $atts, 'history' => $history, 'outline' => $outline, 'siteName' => $ctx->site['name']];
         $t0 = microtime(true);
         try {
-            [$text, $model] = Ai::completeWithFallback($p, $model, Ai::messages($in, Ai::systemPrompt($in, $media), (bool) $p['vision']));
+            [$text, $model] = Ai::completeWithFallback($p, $model, Ai::messages($in, Ai::systemPrompt($in, $media), (bool) $p['vision']), $deadline,
+                fn (int $chars, string $m) => Ai::jobProgress($job, $chars, $m));
             $out = Ai::clean(Ai::parse($text), $target === 'selected', count($outline));
         } catch (ApiError $e) {
             Ai::record($ctx, $pk, $model, false, (int) ((microtime(true) - $t0) * 1000));
             throw $e;
+        } finally {
+            $lock->release();
+            Ai::jobDone($job);
         }
         $ms = (int) ((microtime(true) - $t0) * 1000);
         Ai::record($ctx, $pk, $model, true, $ms);

@@ -166,6 +166,7 @@ Route::prefix('panel')->middleware('need:panel')->group(function () {
     Route::get('/ai/catalog', [AI::class, 'catalog']);
     Route::get('/ai/recent', [AI::class, 'recent']);
     Route::post('/ai/assist', [AI::class, 'assist'])->middleware('throttle.zz:ai');
+    Route::get('/ai/jobs/{id}', [AI::class, 'job']);
 });
 
 // 其他 /api 網址一律回 JSON 404

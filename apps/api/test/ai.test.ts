@@ -1,5 +1,5 @@
 // AI 助手與圖片縮小版（黑箱）：權限、站台開關、驗證、淨化、無效動作丟棄、額度、錯誤對應；媒體 ETag／304
-// 需要模擬供應商：Node 版在測試環境設 AI_MOCK=1；Laravel 版的伺服器也要帶 AI_MOCK=1（APP_ENV 不是 production）
+// 需要模擬供應商：Node 版在測試環境設 AI_MOCK=1；Laravel 版的伺服器也要帶 AI_MOCK=1（APP_ENV 不是 production）與 AI_MAX_CONCURRENT=1
 // 對 Node 版與 Laravel 版都跑同一組（設 API_BASE 指到 Laravel 伺服器）
 import request from 'supertest'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -7,6 +7,7 @@ import { DEMO_PASSWORD } from '@zz/shared'
 import { createApp } from '../src/app'
 
 process.env.AI_MOCK = '1'
+process.env.AI_MAX_CONCURRENT = '1'
 const BASE = process.env.API_BASE
 const app = BASE ?? createApp()
 type Agent = ReturnType<typeof request.agent>
@@ -151,6 +152,39 @@ describe('AI 助手：站台開關與次數上限', () => {
     }
     expect(last).toBe(429)
     expect(code).toBe('AI_LIMIT')
+  })
+})
+
+describe('AI 助手：排隊與產生進度', () => {
+  it('產生中查得到進度（已產生字數、模型）；同時只能一人時第二人排隊；只能查自己沙盒的項目', async () => {
+    const a = await signedIn(), b = await signedIn()
+    const idA = 'jobA' + Math.random().toString(36).slice(2, 14).padEnd(12, 'x'), idB = 'jobB' + Math.random().toString(36).slice(2, 14).padEnd(12, 'x')
+    const reqA = ask(a, { prompt: '慢速測試：加一個區塊', jobId: idA }).then((r) => r)
+    // 等 A 開始產生
+    let seenRunning = false, seenChars = 0
+    for (let i = 0; i < 20 && !seenRunning; i++) {
+      await new Promise((r) => setTimeout(r, 250))
+      const s = await a.agent.get(`/api/panel/ai/jobs/${idA}`)
+      if (s.status === 200 && s.body.status === 'running') { seenRunning = true; seenChars = s.body.chars; expect(s.body.model).toBe('mock-fast') }
+    }
+    expect(seenRunning).toBe(true)
+    const reqB = ask(b, { prompt: '慢速測試：再加一個', jobId: idB }).then((r) => r)
+    let seenQueued = false
+    for (let i = 0; i < 12 && !seenQueued; i++) {
+      await new Promise((r) => setTimeout(r, 250))
+      const s = await b.agent.get(`/api/panel/ai/jobs/${idB}`)
+      if (s.status === 200 && s.body.status === 'queued') { seenQueued = true; expect(s.body.running).toBeGreaterThanOrEqual(1) }
+    }
+    expect(seenQueued).toBe(true)
+    // 別的訪客、亂填的代號都查不到
+    expect((await b.agent.get(`/api/panel/ai/jobs/${idA}`)).status).toBe(404)
+    expect((await a.agent.get('/api/panel/ai/jobs/x')).status).toBe(404)
+    const [ra, rb] = await Promise.all([reqA, reqB])
+    expect(ra.status, JSON.stringify(ra.body)).toBe(200)
+    expect(rb.status, JSON.stringify(rb.body)).toBe(200)
+    const done = await a.agent.get(`/api/panel/ai/jobs/${idA}`)
+    expect(done.body.status).toBe('done')
+    expect(done.body.chars).toBeGreaterThanOrEqual(seenChars)
   })
 })
 

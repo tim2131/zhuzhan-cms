@@ -170,58 +170,91 @@ final class Ai
         return $msgs;
     }
 
-    /* ------------------------------------------------------------ 呼叫供應商 */
-    public static function complete(array $p, string $model, array $messages, ?int $timeout = null): string
+    /* ------------------------------------------------------------ 呼叫供應商（串流） */
+    /**
+     * 以串流方式呼叫（stream: true）：邊收邊累計字數回報進度（$progress），前端顯示「已產生約 N 字」。
+     * $deadline 是整個請求的期限（unix 秒，含小數）；超過 20 秒沒有收到任何資料視為卡住
+     */
+    public static function complete(array $p, string $model, array $messages, float $deadline, ?\Closure $progress = null): string
     {
-        if ($p['key'] === 'mock') return self::mock($messages);
-        try {
-            $req = Http::withToken($p['secret'])->acceptJson()->asJson()->timeout($timeout ?? self::limits()['timeoutSec'])->connectTimeout(10);
+        if ($p['key'] === 'mock') return self::mock($messages, $progress);
+        $left = max(5, (int) floor($deadline - microtime(true)));
+        $body = ['model' => $model, 'messages' => $messages, 'temperature' => 0.4, 'max_tokens' => 6000, 'stream' => true];
+        $extra = is_array($p['extra'] ?? null) ? $p['extra'] : [];
+        $send = function (array $payload) use ($p, $left) {
+            $req = Http::withToken($p['secret'])->accept('text/event-stream')->asJson()->timeout(min(self::limits()['timeoutSec'], $left))->connectTimeout(10)
+                ->withOptions(['stream' => true, 'read_timeout' => 20]);
             if ($p['key'] === 'openrouter') $req = $req->withHeaders(['HTTP-Referer' => 'https://zhuzhan-cms.vercel.app', 'X-Title' => 'ZHUZHAN CMS']);
-            $body = ['model' => $model, 'messages' => $messages, 'temperature' => 0.4, 'max_tokens' => 6000];
-            $extra = is_array($p['extra'] ?? null) ? $p['extra'] : [];
-            $r = $req->post($p['base'] . '/chat/completions', $body + $extra);
+            return $req->post($p['base'] . '/chat/completions', $payload);
+        };
+        try {
+            $r = $send($body + $extra);
             // 模型不支援額外參數（例如思考程度）時回 400：拿掉再試一次
-            if ($extra && $r->status() === 400) $r = $req->post($p['base'] . '/chat/completions', $body);
+            if ($extra && $r->status() === 400) $r = $send($body);
+            if (!$r->successful()) {
+                // 供應商的錯誤訊息（例如「模型忙碌」）一起回給前端與紀錄，方便判斷；只取錯誤說明，不含請求內容與金鑰
+                $raw = (string) $r->toPsrResponse()->getBody();
+                $j = json_decode($raw, true);
+                $why = $j['error']['message'] ?? $j[0]['error']['message'] ?? '';
+                $info = ['model' => $model, 'upstream' => $r->status(), 'reason' => mb_substr(is_string($why) ? $why : '', 0, 160)];
+                Log::warning('AI 供應商回應錯誤', $info + ['provider' => $p['key']]);
+                if ($r->status() === 429) throw new ApiError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA', $info);
+                if (in_array($r->status(), [401, 403], true)) throw new ApiError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY', $info);
+                if ($r->status() === 404 || $r->status() === 400) throw new ApiError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL', $info);
+                throw new ApiError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', $info);
+            }
+            $stream = $r->toPsrResponse()->getBody();
+            $buf = ''; $out = ''; $lastReport = 0.0;
+            while (!$stream->eof()) {
+                if (microtime(true) > $deadline) throw new ConnectionException('deadline');
+                $chunk = $stream->read(8192);
+                if ($chunk === '') continue;
+                $buf .= $chunk;
+                while (($nl = strpos($buf, "\n")) !== false) {
+                    $line = trim(substr($buf, 0, $nl)); $buf = substr($buf, $nl + 1);
+                    if (!str_starts_with($line, 'data:')) continue;
+                    $data = trim(substr($line, 5));
+                    if ($data === '' || $data === '[DONE]') continue;
+                    $j = json_decode($data, true);
+                    if (isset($j['error'])) throw new ApiError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', ['model' => $model, 'reason' => mb_substr((string) ($j['error']['message'] ?? ''), 0, 160)]);
+                    $delta = $j['choices'][0]['delta']['content'] ?? '';
+                    if (is_array($delta)) $delta = implode('', array_map(fn ($x) => is_array($x) ? ($x['text'] ?? '') : (string) $x, $delta));
+                    if (is_string($delta) && $delta !== '') $out .= $delta;
+                }
+                if ($progress && microtime(true) - $lastReport > 0.6) { $progress(mb_strlen($out)); $lastReport = microtime(true); }
+            }
+        } catch (ApiError $e) {
+            throw $e;
         } catch (ConnectionException) {
             throw new ApiError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT', ['model' => $model]);
         } catch (\Throwable $e) {
+            // 讀取逾時（read_timeout）也算沒有回應
+            $timeout = stripos($e->getMessage(), 'timed out') !== false || stripos($e->getMessage(), 'timeout') !== false;
             Log::warning('AI 供應商連線失敗', ['provider' => $p['key'], 'model' => $model, 'error' => mb_substr($e->getMessage(), 0, 200)]);
+            if ($timeout) throw new ApiError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT', ['model' => $model]);
             throw new ApiError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', ['model' => $model]);
         }
-        if (!$r->successful()) {
-            // 供應商的錯誤訊息（例如「模型忙碌」）一起回給前端與紀錄，方便判斷；只取錯誤說明，不含請求內容與金鑰
-            $why = $r->json('error.message') ?? $r->json('0.error.message') ?? '';
-            $info = ['model' => $model, 'upstream' => $r->status(), 'reason' => mb_substr(is_string($why) ? $why : '', 0, 160)];
-            Log::warning('AI 供應商回應錯誤', $info + ['provider' => $p['key']]);
-            if ($r->status() === 429) throw new ApiError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA', $info);
-            if (in_array($r->status(), [401, 403], true)) throw new ApiError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY', $info);
-            if ($r->status() === 404 || $r->status() === 400) throw new ApiError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL', $info);
-            throw new ApiError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', $info);
-        }
-        $content = $r->json('choices.0.message.content');
-        if (is_array($content)) $content = implode('', array_map(fn ($x) => is_array($x) ? ($x['text'] ?? '') : (string) $x, $content));
-        if (!is_string($content) || trim($content) === '') throw new ApiError(502, 'AI 沒有產生內容，請換個說法再試一次', 'AI_EMPTY');
-        return $content;
+        if ($progress) $progress(mb_strlen($out));
+        if (trim($out) === '') throw new ApiError(502, 'AI 沒有產生內容，請換個說法再試一次', 'AI_EMPTY', ['model' => $model]);
+        return $out;
     }
 
     /**
      * 免費模型常常忙碌（503）、單一模型額度用完（429）或下架（404）：自動改用同一家的其他模型再試，
-     * 最多試 3 個，而且總時間不超過前端轉送的上限。回傳 [內容, 實際使用的模型]
+     * 最多試 3 個；剩不到 15 秒就不再換模型。回傳 [內容, 實際使用的模型]
      */
-    public static function completeWithFallback(array $p, string $model, array $messages): array
+    public static function completeWithFallback(array $p, string $model, array $messages, float $deadline, ?\Closure $progress = null): array
     {
-        // 整體期限 60 秒（前端轉送上限 75 秒）；剩不到 15 秒就不再換模型
-        $deadline = microtime(true) + 60;
         // 備援先用輕量（lite）模型：回應最快，最不容易逾時
         $others = array_values(array_diff(self::models($p), [$model]));
         usort($others, fn ($a, $b) => (int) !str_contains($a, 'lite') <=> (int) !str_contains($b, 'lite'));
         $tries = array_values(array_unique(array_merge([$model], array_slice($others, 0, 2))));
         $last = null; $tried = [];
         foreach ($tries as $i => $m) {
-            $left = (int) floor($deadline - microtime(true));
-            if ($i > 0 && $left < 15) break;
+            if ($i > 0 && $deadline - microtime(true) < 15) break;
             try {
-                return [self::complete($p, $m, $messages, max(5, min(self::limits()['timeoutSec'], $left))), $m];
+                if ($progress) $progress(0, $m);
+                return [self::complete($p, $m, $messages, $deadline, $progress ? fn (int $n) => $progress($n, $m) : null), $m];
             } catch (ApiError $e) {
                 $last = $e;
                 $d = is_array($e->details) ? $e->details : [];
@@ -233,13 +266,79 @@ final class Ai
         throw new ApiError($last->status, $last->getMessage(), $last->errCode, ['model' => implode('／', $tried)]);
     }
 
+    /* ------------------------------------------------------------ 排隊與進度 */
+    /** 同時產生的上限（免費方案每分鐘次數有限）；其他人排隊，前端顯示「前面還有 N 人」 */
+    private static function maxConcurrent(): int { return max(1, (int) (config('zz.ai.max_concurrent') ?: self::limits()['maxConcurrent'])); }
+
+    public static function validJobId(mixed $id): bool { return is_string($id) && preg_match('/^[A-Za-z0-9_-]{16,40}$/', $id) === 1; }
+
+    /** 建立排隊項目；同一個代號已被其他沙盒用過就換一個（前端只用來查進度） */
+    public static function jobCreate(Ctx $ctx, mixed $id): string
+    {
+        Db::exec('DELETE FROM ai_jobs WHERE updated_at < ?', [J::now(-3600)]);
+        if (!self::validJobId($id) || Db::one('SELECT id FROM ai_jobs WHERE id = ?', [$id])) $id = bin2hex(random_bytes(12));
+        Db::exec("INSERT INTO ai_jobs (id, sandbox_id, status, chars, model, created_at, updated_at) VALUES (?, ?, 'queued', 0, '', ?, ?)", [$id, $ctx->sandbox['id'], J::now(), J::now()]);
+        return $id;
+    }
+
+    /**
+     * 排隊拿位子：依先來後到，輪到自己且有空位才開始；最多等 $maxWait 秒。
+     * 位子用快取鎖（90 秒自動失效，請求中斷也不會卡住別人）
+     */
+    public static function jobAcquire(string $id, int $maxWait): \Illuminate\Contracts\Cache\Lock
+    {
+        $start = microtime(true);
+        $seq = (int) Db::val('SELECT seq FROM ai_jobs WHERE id = ?', [$id]);
+        while (true) {
+            // 超過 2 分鐘沒更新的排隊項目視為已離開（例如使用者關掉頁面）
+            $ahead = (int) Db::val("SELECT COUNT(*) FROM ai_jobs WHERE status = 'queued' AND seq < ? AND updated_at >= ?", [$seq, J::now(-120)]);
+            if ($ahead === 0) {
+                for ($k = 0; $k < self::maxConcurrent(); $k++) {
+                    $lock = Cache::lock("zz:ai:slot:{$k}", 90);
+                    if ($lock->get()) {
+                        Db::exec("UPDATE ai_jobs SET status = 'running', updated_at = ? WHERE id = ?", [J::now(), $id]);
+                        return $lock;
+                    }
+                }
+            }
+            if (microtime(true) - $start > $maxWait) {
+                self::jobDone($id);
+                throw new ApiError(429, '目前使用 AI 助手的人比較多，請稍後再試', 'AI_BUSY');
+            }
+            Db::exec('UPDATE ai_jobs SET updated_at = ? WHERE id = ?', [J::now(), $id]);
+            usleep(700_000);
+        }
+    }
+
+    public static function jobProgress(string $id, int $chars, string $model): void
+    {
+        Db::exec('UPDATE ai_jobs SET chars = ?, model = ?, updated_at = ? WHERE id = ?', [$chars, mb_substr($model, 0, 80), J::now(), $id]);
+    }
+
+    public static function jobDone(string $id): void
+    {
+        Db::exec("UPDATE ai_jobs SET status = 'done', updated_at = ? WHERE id = ?", [J::now(), $id]);
+    }
+
+    /** 前端輪詢：只看得到自己沙盒的項目 */
+    public static function jobStatus(Ctx $ctx, string $id): ?array
+    {
+        $j = Db::one('SELECT id, seq, status, chars, model, created_at FROM ai_jobs WHERE id = ? AND sandbox_id = ?', [$id, $ctx->sandbox['id']]);
+        if (!$j) return null;
+        $ahead = $j['status'] === 'queued' ? (int) Db::val("SELECT COUNT(*) FROM ai_jobs WHERE status = 'queued' AND seq < ? AND updated_at >= ?", [$j['seq'], J::now(-120)]) : 0;
+        $running = (int) Db::val("SELECT COUNT(*) FROM ai_jobs WHERE status = 'running' AND updated_at >= ?", [J::now(-120)]);
+        return ['status' => $j['status'], 'ahead' => $ahead, 'running' => $running, 'chars' => (int) $j['chars'], 'model' => $j['model']];
+    }
+
     /** 測試用：不連網，依需求回傳固定的結果（含一段惡意 HTML，用來驗證淨化） */
-    private static function mock(array $messages): string
+    private static function mock(array $messages, ?\Closure $progress = null): string
     {
         $last = end($messages)['content'];
         $text = is_array($last) ? ($last[0]['text'] ?? '') : (string) $last;
         if (str_contains($text, '額度測試')) throw new ApiError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA');
         if (str_contains($text, '格式測試')) return '抱歉，我不太確定。';
+        // 慢速測試：模擬串流中，讓測試看得到「產生中」的進度與排隊
+        if (str_contains($text, '慢速測試')) { foreach ([120, 480, 960] as $n) { if ($progress) $progress($n); usleep(900_000); } }
         $html = '<section data-zz-c="section" class="zz-section"><div class="zz-container"><div data-zz-c="heading" class="zz-heading"><h2 onclick="alert(1)">春季講座</h2><p>每週六下午兩點<script>alert(1)</script></p></div>'
             . '<figure data-zz-c="figure" class="zz-figure"><img src="https://evil.example/x.png" alt="外部圖片"></figure><a data-zz-c="button" class="zz-btn zz-btn-primary" href="javascript:alert(1)">報名</a>'
             . '<div data-zz-c="banner" data-zz="banner" data-props="{&quot;feed&quot;:999999}"></div></div></section>';

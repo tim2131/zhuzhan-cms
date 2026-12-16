@@ -55,7 +55,9 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
   const [input, setInput] = useState('')
   const [atts, setAtts] = useState<Att[]>([])
   const [uploading, setUploading] = useState(0)
-  const [busy, setBusy] = useState<{ at: number; ctrl: AbortController } | null>(null)
+  const [busy, setBusy] = useState<{ at: number; ctrl: AbortController; job: string } | null>(null)
+  // 排隊與進度（每秒向伺服器查一次）：前面還有幾人、已產生約幾字、目前用哪個模型
+  const [prog, setProg] = useState<{ status: string; ahead: number; running: number; chars: number; model: string } | null>(null)
   const [, setTick] = useState(0)
   const [pending, setPending] = useState<null | { r: AiReply; sel: Component | null; target: 'page' | 'selected'; blocks: Component[]; media: number[] }>(null)
   const [confirmUndo, setConfirmUndo] = useState<string | null>(null)
@@ -87,6 +89,19 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
   useEffect(() => { inputRef.current?.focus() }, [])
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }) }, [msgs, busy, pending])
   useEffect(() => { if (!busy) return; const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t) }, [busy])
+  useEffect(() => {
+    if (!busy) { setProg(null); return }
+    let stop = false
+    const poll = async () => {
+      try {
+        const r = await fetch(`/api/panel/ai/jobs/${busy.job}`, { credentials: 'include', headers: { 'x-panel-path': location.pathname } })
+        if (r.ok && !stop) setProg(await r.json())
+      } catch { /* 查不到進度不影響產生本身 */ }
+    }
+    const t = setInterval(() => { void poll() }, 1000)
+    void poll()
+    return () => { stop = true; clearInterval(t) }
+  }, [busy])
   useEffect(() => { if (prov && !prov.models.includes(model)) setModel(prov.models[0] ?? '') }, [provider]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const target: 'page' | 'selected' = sel && !pageMode ? 'selected' : 'page'
@@ -140,11 +155,12 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
     setInput(''); const sentAtts = atts; setAtts([])
     const media = sentAtts.flatMap((a) => (a.type === 'media' ? [a.mediaId] : []))
     const ctrl = new AbortController()
-    setBusy({ at: Date.now(), ctrl })
+    const job = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
+    setBusy({ at: Date.now(), ctrl, job })
     const startCount = changes.current
     try {
       const body = {
-        provider, model, prompt, kind: part ?? kind, title: doc?.title ?? '', target: t,
+        jobId: job, provider, model, prompt, kind: part ?? kind, title: doc?.title ?? '', target: t,
         pageHtml: exportBody(ed).html, selectedHtml: t === 'selected' && s ? s.toHTML() : '',
         outline: blocks.map((c) => `${c.getName()}：${textOf(c) || '（沒有文字）'}`),
         attachments: sentAtts.map((a) => (a.type === 'media' ? { type: 'media', mediaId: a.mediaId } : { type: 'text', name: a.name, text: a.text })), history,
@@ -301,7 +317,17 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
             </div>
           </div>
         )}
-        {busy && <div className="ed-ai-msg is-thinking"><span className="ed-ai-dots" aria-hidden><i /><i /><i /></span>AI 生成中… 已等待 {elapsed} 秒</div>}
+        {busy && (
+          <div className="ed-ai-msg is-thinking" role="status" aria-live="polite">
+            <span className="ed-ai-dots" aria-hidden><i /><i /><i /></span>
+            <span>
+              {prog?.status === 'queued'
+                ? <>排隊中，前面還有 {prog.ahead + Math.max(1, prog.running)} 人</>
+                : <>AI 生成中…{prog && prog.chars > 0 ? ` 已產生約 ${prog.chars.toLocaleString()} 字` : ''}</>}
+              <span className="ed-ai-wait">已等待 {elapsed} 秒{prog?.model && prog.status !== 'queued' ? `・${prog.model}` : ''}</span>
+            </span>
+          </div>
+        )}
       </div>
       <div className="ed-ai-foot">
         <div className="ed-ai-target">

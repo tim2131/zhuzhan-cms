@@ -4,7 +4,7 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { AI_LIMITS } from '@zz/shared'
 import { config } from '../../config'
 import { pool, q } from '../../db/pool'
-import { badRequest, forbidden, HttpError } from '../../lib/errors'
+import { badRequest, forbidden, HttpError, notFound } from '../../lib/errors'
 import { clientIp } from '../../lib/ip'
 import { audit } from '../../services/audit'
 import { iso } from '../../services/util'
@@ -23,6 +23,13 @@ aiRouter.get('/ai/recent', async (req, res) => {
   if (!has(req, 'setting.web') && !has(req, 'log.view')) throw forbidden()
   const rows = await q(pool, 'SELECT a.created_at, a.provider, a.model, a.prompt_version, a.ok, a.ms, u.name FROM ai_usage a LEFT JOIN users u ON u.id = a.user_id WHERE a.site_id = ? ORDER BY a.id DESC LIMIT 20', [req.site!.id])
   res.json({ items: rows.map((r) => ({ at: iso(r.created_at), user: r.name ?? '已刪除的使用者', provider: r.provider, model: r.model, promptVersion: r.prompt_version, ok: !!Number(r.ok), ms: Number(r.ms) })) })
+})
+
+/** 排隊與產生進度（前端每秒查一次）：只看得到自己沙盒的項目 */
+aiRouter.get('/ai/jobs/:id', async (req, res) => {
+  const st = Ai.validJobId(req.params.id) ? await Ai.jobStatus(req.sandbox!.id, req.params.id) : null
+  if (!st) throw notFound('找不到這次的 AI 請求')
+  res.json(st)
 })
 
 aiRouter.post('/ai/assist', aiLimiter, express.json({ limit: '5mb' }), async (req, res) => {
@@ -80,6 +87,10 @@ aiRouter.post('/ai/assist', aiLimiter, express.json({ limit: '5mb' }), async (re
   await Ai.checkQuota(req)
 
   const p = providers[pk]
+  const deadline = Date.now() + L.requestSec * 1000
+  // 排隊：同時產生的人數有上限，前端用 jobId 輪詢顯示排隊與進度
+  const job = await Ai.jobCreate(req.sandbox!.id, d.jobId)
+  const release = await Ai.jobAcquire(job, L.queueWaitSec)
   const media = (await q(pool, "SELECT id, name, alt FROM media WHERE site_id = ? AND mime LIKE 'image/%' ORDER BY id DESC LIMIT 24", [req.site!.id]))
     .map((m) => ({ src: `/api/media/${m.id}/file`, alt: String(m.alt || m.name).replace(/\s+/gu, ' ').slice(0, 60) }))
   const input: Ai.AiInput = { prompt, kind, title, target, pageHtml, selectedHtml, attachments: atts, history, outline, siteName: req.site!.name }
@@ -87,9 +98,9 @@ aiRouter.post('/ai/assist', aiLimiter, express.json({ limit: '5mb' }), async (re
   let out
   try {
     let text: string
-    ;[text, model] = await Ai.completeWithFallback(p, model, Ai.messages(input, Ai.systemPrompt(input, media), p.vision))
+    ;[text, model] = await Ai.completeWithFallback(p, model, Ai.messages(input, Ai.systemPrompt(input, media), p.vision), deadline, (chars, m) => { void Ai.jobProgress(job, chars, m) })
     out = Ai.clean(Ai.parse(text), target === 'selected', outline.length)
-  } catch (e) { await Ai.record(req, pk, model, false, Date.now() - t0); throw e }
+  } catch (e) { await Ai.record(req, pk, model, false, Date.now() - t0); throw e } finally { release(); await Ai.jobDone(job) }
   const ms = Date.now() - t0
   await Ai.record(req, pk, model, true, ms)
   await audit(req, 'other', 'AI 助手產生內容', title.slice(0, 60), { provider: pk, model, actions: out.actions.length, ms })

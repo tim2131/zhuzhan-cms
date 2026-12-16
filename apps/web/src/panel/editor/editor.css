@@ -230,3 +230,5 @@
   .ed-ai { position: absolute; top: 52px; right: 0; bottom: 0; width: min(380px, 100vw); z-index: 25; box-shadow: 0 0 40px rgba(0,0,0,.5); }
 }
 @media (max-width: 600px) { .ed-ai { width: 100vw; border-left: 0; } }
+.ed-ai-msg.is-thinking > span:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ed-ai-wait { font-size: 11.5px; color: var(--editor-muted); overflow-wrap: anywhere; }

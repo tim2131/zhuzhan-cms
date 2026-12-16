@@ -1,6 +1,7 @@
 // AI 助手（和 Laravel 版 App\Services\Ai 相同的規則）：呼叫 OpenAI 相容介面的免費供應商，把回覆轉成編輯器可以套用的動作
 // - 金鑰只在伺服器的環境變數；AI 回傳的 HTML 一律白名單淨化，只能用站內圖片與築站的元件
 // - 次數：每位訪客每小時／每天、全站每天各有上限
+import { randomBytes } from 'node:crypto'
 import type { Request } from 'express'
 import { logger } from '../lib/logger'
 import sanitizeHtml from 'sanitize-html'
@@ -116,50 +117,84 @@ export function messages(i: AiInput, system: string, vision: boolean) {
 }
 
 /* ------------------------------------------------------------ 呼叫供應商 */
-export async function complete(p: Provider, model: string, msgs: { role: string; content: unknown }[], timeoutSec: number = AI_LIMITS.timeoutSec): Promise<string> {
-  if (p.key === 'mock') return mock(msgs)
-  let r: Response
+type Msgs = { role: string; content: unknown }[]
+type Progress = (chars: number) => void
+
+/**
+ * 以串流方式呼叫（stream: true）：邊收邊累計字數回報進度，前端顯示「已產生約 N 字」。
+ * deadline 是整個請求的期限（毫秒時間戳）；超過 20 秒沒有收到任何資料視為卡住
+ */
+export async function complete(p: Provider, model: string, msgs: Msgs, deadline: number, progress?: Progress): Promise<string> {
+  if (p.key === 'mock') return mock(msgs, progress)
+  const headers: Record<string, string> = { Authorization: `Bearer ${p.secret}`, 'Content-Type': 'application/json', Accept: 'text/event-stream' }
+  if (p.key === 'openrouter') Object.assign(headers, { 'HTTP-Referer': 'https://zhuzhan-cms.vercel.app', 'X-Title': 'ZHUZHAN CMS' })
+  const body = { model, messages: msgs, temperature: 0.4, max_tokens: 6000, stream: true }
+  const extra = (p as { extra?: Record<string, string> }).extra ?? {}
+  const ctrl = new AbortController()
+  const total = setTimeout(() => ctrl.abort(), Math.max(5_000, Math.min(AI_LIMITS.timeoutSec * 1000, deadline - Date.now())))
+  let idle: ReturnType<typeof setTimeout> | undefined
+  const kick = () => { clearTimeout(idle); idle = setTimeout(() => ctrl.abort(), 20_000) }
+  const timeoutErr = () => new HttpError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT', { model })
   try {
-    const headers: Record<string, string> = { Authorization: `Bearer ${p.secret}`, 'Content-Type': 'application/json', Accept: 'application/json' }
-    if (p.key === 'openrouter') Object.assign(headers, { 'HTTP-Referer': 'https://zhuzhan-cms.vercel.app', 'X-Title': 'ZHUZHAN CMS' })
-    const body = { model, messages: msgs, temperature: 0.4, max_tokens: 6000 }
-    const extra = (p as { extra?: Record<string, string> }).extra ?? {}
-    const signal = AbortSignal.timeout(timeoutSec * 1000)
-    r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify({ ...body, ...extra }), signal })
-    // 模型不支援額外參數（例如思考程度）時回 400：拿掉再試一次
-    if (Object.keys(extra).length && r.status === 400) r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify(body), signal })
-  } catch { throw new HttpError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT', { model }) }
-  if (!r.ok) {
-    // 供應商的錯誤訊息（例如「模型忙碌」）一起回給前端與紀錄；只取錯誤說明，不含請求內容與金鑰
-    const j = (await r.json().catch(() => null)) as { error?: { message?: unknown } } | { error?: { message?: unknown } }[] | null
-    const why = (Array.isArray(j) ? j[0]?.error?.message : j?.error?.message) ?? ''
-    const info = { model, upstream: r.status, reason: (typeof why === 'string' ? why : '').slice(0, 160) }
-    logger.warn({ provider: p.key, ...info }, 'AI 供應商回應錯誤')
-    if (r.status === 429) throw new HttpError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA', info)
-    if (r.status === 401 || r.status === 403) throw new HttpError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY', info)
-    if (r.status === 404 || r.status === 400) throw new HttpError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL', info)
-    throw new HttpError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', info)
-  }
-  const d = (await r.json().catch(() => null)) as { choices?: { message?: { content?: unknown } }[] } | null
-  let c = d?.choices?.[0]?.message?.content
-  if (Array.isArray(c)) c = c.map((x) => (typeof x === 'object' && x ? (x as { text?: string }).text ?? '' : String(x))).join('')
-  if (typeof c !== 'string' || !c.trim()) throw new HttpError(502, 'AI 沒有產生內容，請換個說法再試一次', 'AI_EMPTY')
-  return c
+    let r: Response
+    try {
+      kick()
+      r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify({ ...body, ...extra }), signal: ctrl.signal })
+      // 模型不支援額外參數（例如思考程度）時回 400：拿掉再試一次
+      if (Object.keys(extra).length && r.status === 400) r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify(body), signal: ctrl.signal })
+    } catch { throw timeoutErr() }
+    if (!r.ok) {
+      // 供應商的錯誤訊息（例如「模型忙碌」）一起回給前端與紀錄；只取錯誤說明，不含請求內容與金鑰
+      const j = (await r.json().catch(() => null)) as { error?: { message?: unknown } } | { error?: { message?: unknown } }[] | null
+      const why = (Array.isArray(j) ? j[0]?.error?.message : j?.error?.message) ?? ''
+      const info = { model, upstream: r.status, reason: (typeof why === 'string' ? why : '').slice(0, 160) }
+      logger.warn({ provider: p.key, ...info }, 'AI 供應商回應錯誤')
+      if (r.status === 429) throw new HttpError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA', info)
+      if (r.status === 401 || r.status === 403) throw new HttpError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY', info)
+      if (r.status === 404 || r.status === 400) throw new HttpError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL', info)
+      throw new HttpError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', info)
+    }
+    let out = '', buf = '', last = 0
+    const dec = new TextDecoder()
+    try {
+      for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) {
+        kick()
+        buf += dec.decode(chunk, { stream: true })
+        let nl: number
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1)
+          if (!line.startsWith('data:')) continue
+          const data = line.slice(5).trim()
+          if (!data || data === '[DONE]') continue
+          let j: { error?: { message?: string }; choices?: { delta?: { content?: unknown } }[] } | null = null
+          try { j = JSON.parse(data) } catch { continue }
+          if (j?.error) throw new HttpError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', { model, reason: String(j.error.message ?? '').slice(0, 160) })
+          let c = j?.choices?.[0]?.delta?.content
+          if (Array.isArray(c)) c = c.map((x) => (typeof x === 'object' && x ? (x as { text?: string }).text ?? '' : String(x))).join('')
+          if (typeof c === 'string') out += c
+        }
+        if (progress && Date.now() - last > 600) { progress([...out].length); last = Date.now() }
+      }
+    } catch (e) { if (e instanceof HttpError) throw e; throw timeoutErr() }
+    progress?.([...out].length)
+    if (!out.trim()) throw new HttpError(502, 'AI 沒有產生內容，請換個說法再試一次', 'AI_EMPTY', { model })
+    return out
+  } finally { clearTimeout(total); clearTimeout(idle) }
 }
 
-/** 免費模型常忙碌、單一模型額度用完或下架：自動改用同一家的其他模型，最多 3 個 */
-export async function completeWithFallback(p: Provider, model: string, msgs: { role: string; content: unknown }[]): Promise<[string, string]> {
-  // 整體期限 60 秒（前端轉送上限 75 秒）；剩不到 15 秒就不再換模型
-  const deadline = Date.now() + 60_000
+/** 免費模型常忙碌、單一模型額度用完或下架：自動改用同一家的其他模型，最多 3 個；剩不到 15 秒就不再換 */
+export async function completeWithFallback(p: Provider, model: string, msgs: Msgs, deadline: number, progress?: (chars: number, model: string) => void): Promise<[string, string]> {
   // 備援先用輕量（lite）模型：回應最快，最不容易逾時
   const others = (await models(p)).filter((m) => m !== model).sort((a, b) => Number(!a.includes('lite')) - Number(!b.includes('lite')))
   const tries = [...new Set([model, ...others.slice(0, 2)])]
   let last: HttpError | null = null
   const tried: string[] = []
   for (const [i, m] of tries.entries()) {
-    const left = Math.floor((deadline - Date.now()) / 1000)
-    if (i > 0 && left < 15) break
-    try { return [await complete(p, m, msgs, Math.max(5, Math.min(AI_LIMITS.timeoutSec, left))), m] } catch (e) {
+    if (i > 0 && deadline - Date.now() < 15_000) break
+    try {
+      progress?.(0, m)
+      return [await complete(p, m, msgs, deadline, progress ? (n) => progress(n, m) : undefined), m]
+    } catch (e) {
       if (!(e instanceof HttpError) || !['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY', 'AI_TIMEOUT'].includes(e.code)) throw e
       last = e
       const d = (e.details ?? {}) as { upstream?: number; reason?: string }
@@ -170,11 +205,62 @@ export async function completeWithFallback(p: Provider, model: string, msgs: { r
   throw new HttpError(last!.status, last!.message, last!.code, { model: tried.join('／') })
 }
 
-function mock(msgs: { role: string; content: unknown }[]): string {
+/* ------------------------------------------------------------ 排隊與進度（和 Laravel 版相同，位子用這個程序內的計數） */
+const maxConcurrent = () => Math.max(1, Number(process.env.AI_MAX_CONCURRENT) || AI_LIMITS.maxConcurrent)
+let slotsUsed = 0
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+export const validJobId = (id: unknown): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{16,40}$/.test(id)
+
+export async function jobCreate(sandboxId: string, id: unknown): Promise<string> {
+  await exec(pool, 'DELETE FROM ai_jobs WHERE updated_at < ?', [new Date(Date.now() - 3600e3)])
+  let jid = validJobId(id) ? id : ''
+  if (!jid || (await q(pool, 'SELECT id FROM ai_jobs WHERE id = ?', [jid])).length) jid = randomBytes(12).toString('hex')
+  await exec(pool, "INSERT INTO ai_jobs (id, sandbox_id, status, chars, model, created_at, updated_at) VALUES (?, ?, 'queued', 0, '', ?, ?)", [jid, sandboxId, new Date(), new Date()])
+  return jid
+}
+
+/** 排隊拿位子：依先來後到，輪到自己且有空位才開始；最多等 maxWait 秒。回傳釋放位子的函式 */
+export async function jobAcquire(id: string, maxWait: number): Promise<() => void> {
+  const start = Date.now()
+  const [{ seq }] = await q(pool, 'SELECT seq FROM ai_jobs WHERE id = ?', [id])
+  for (;;) {
+    const [{ n }] = await q(pool, "SELECT COUNT(*) AS n FROM ai_jobs WHERE status = 'queued' AND seq < ? AND updated_at >= ?", [seq, new Date(Date.now() - 120e3)])
+    if (Number(n) === 0 && slotsUsed < maxConcurrent()) {
+      slotsUsed++
+      await exec(pool, "UPDATE ai_jobs SET status = 'running', updated_at = ? WHERE id = ?", [new Date(), id])
+      let done = false
+      return () => { if (!done) { done = true; slotsUsed-- } }
+    }
+    if (Date.now() - start > maxWait * 1000) {
+      await jobDone(id)
+      throw new HttpError(429, '目前使用 AI 助手的人比較多，請稍後再試', 'AI_BUSY')
+    }
+    await exec(pool, 'UPDATE ai_jobs SET updated_at = ? WHERE id = ?', [new Date(), id])
+    await sleep(700)
+  }
+}
+export async function jobProgress(id: string, chars: number, model: string) {
+  await exec(pool, 'UPDATE ai_jobs SET chars = ?, model = ?, updated_at = ? WHERE id = ?', [chars, model.slice(0, 80), new Date(), id])
+}
+export async function jobDone(id: string) {
+  await exec(pool, "UPDATE ai_jobs SET status = 'done', updated_at = ? WHERE id = ?", [new Date(), id])
+}
+export async function jobStatus(sandboxId: string, id: string) {
+  const [j] = await q(pool, 'SELECT seq, status, chars, model FROM ai_jobs WHERE id = ? AND sandbox_id = ?', [id, sandboxId])
+  if (!j) return null
+  const since = new Date(Date.now() - 120e3)
+  const ahead = j.status === 'queued' ? Number((await q(pool, "SELECT COUNT(*) AS n FROM ai_jobs WHERE status = 'queued' AND seq < ? AND updated_at >= ?", [j.seq, since]))[0].n) : 0
+  const running = Number((await q(pool, "SELECT COUNT(*) AS n FROM ai_jobs WHERE status = 'running' AND updated_at >= ?", [since]))[0].n)
+  return { status: String(j.status), ahead, running, chars: Number(j.chars), model: String(j.model) }
+}
+
+async function mock(msgs: Msgs, progress?: Progress): Promise<string> {
   const last = msgs[msgs.length - 1].content
   const text = Array.isArray(last) ? String((last[0] as { text?: string }).text ?? '') : String(last)
   if (text.includes('額度測試')) throw new HttpError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA')
   if (text.includes('格式測試')) return '抱歉，我不太確定。'
+  // 慢速測試：模擬串流中，讓測試看得到「產生中」的進度與排隊
+  if (text.includes('慢速測試')) for (const n of [120, 480, 960]) { progress?.(n); await sleep(900) }
   const html = '<section data-zz-c="section" class="zz-section"><div class="zz-container"><div data-zz-c="heading" class="zz-heading"><h2 onclick="alert(1)">春季講座</h2><p>每週六下午兩點<script>alert(1)</script></p></div>'
     + '<figure data-zz-c="figure" class="zz-figure"><img src="https://evil.example/x.png" alt="外部圖片"></figure><a data-zz-c="button" class="zz-btn zz-btn-primary" href="javascript:alert(1)">報名</a>'
     + '<div data-zz-c="banner" data-zz="banner" data-props="{&quot;feed&quot;:999999}"></div></div></section>'

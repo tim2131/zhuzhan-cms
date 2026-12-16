@@ -23,6 +23,8 @@ export const AI_LIMITS = {
   perHour: 10, perDay: 30, ownerPerDay: 200, globalPerDay: 300,
   promptMax: 2000, attachMax: 3, imageMaxBytes: 800_000, textMaxChars: 20_000,
   pageHtmlMax: 40_000, selectedHtmlMax: 15_000, historyMax: 4, outputHtmlMax: 60_000, actionsMax: 8, timeoutSec: 55,
+  /** 同時產生的上限（其他人排隊）、最多排隊幾秒、整個請求的期限（前端轉送上限 75 秒） */
+  maxConcurrent: 2, queueWaitSec: 20, requestSec: 66,
 } as const
 
 /** 提示詞版本：改了系統提示詞或動作格式就要升版，使用紀錄會記下來，方便比較各版本的失敗率 */
