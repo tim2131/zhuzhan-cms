@@ -81,6 +81,8 @@ class AiController extends Controller
         Ai::checkQuota($ctx);
 
         $p = $providers[$pk];
+        // 免費模型可能要想很久：這個請求放寬執行時間（其他 API 維持 php.ini 的 30 秒）
+        @set_time_limit(90);
         $sid = $ctx->siteId();
         $media = array_map(fn ($m) => ['src' => "/api/media/{$m['id']}/file", 'alt' => mb_substr(preg_replace('/\s+/u', ' ', (string) ($m['alt'] ?: $m['name'])), 0, 60)],
             Db::q("SELECT id, name, alt FROM media WHERE site_id = ? AND mime LIKE 'image/%' ORDER BY id DESC LIMIT 24", [$sid]));

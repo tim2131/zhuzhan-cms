@@ -116,19 +116,25 @@ export function messages(i: AiInput, system: string, vision: boolean) {
 }
 
 /* ------------------------------------------------------------ 呼叫供應商 */
-export async function complete(p: Provider, model: string, msgs: { role: string; content: unknown }[]): Promise<string> {
+export async function complete(p: Provider, model: string, msgs: { role: string; content: unknown }[], timeoutSec: number = AI_LIMITS.timeoutSec): Promise<string> {
   if (p.key === 'mock') return mock(msgs)
   let r: Response
   try {
     const headers: Record<string, string> = { Authorization: `Bearer ${p.secret}`, 'Content-Type': 'application/json', Accept: 'application/json' }
     if (p.key === 'openrouter') Object.assign(headers, { 'HTTP-Referer': 'https://zhuzhan-cms.vercel.app', 'X-Title': 'ZHUZHAN CMS' })
-    r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 6000 }), signal: AbortSignal.timeout(AI_LIMITS.timeoutSec * 1000) })
-  } catch { throw new HttpError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT') }
-  if (!r.ok) logger.warn({ provider: p.key, model, status: r.status, body: (await r.clone().text().catch(() => '')).slice(0, 400) }, 'AI 供應商回應錯誤')
-  if (r.status === 429) throw new HttpError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA')
-  if (r.status === 401 || r.status === 403) throw new HttpError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY')
-  if (r.status === 404 || r.status === 400) throw new HttpError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL')
-  if (!r.ok) throw new HttpError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM')
+    r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 6000 }), signal: AbortSignal.timeout(timeoutSec * 1000) })
+  } catch { throw new HttpError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT', { model }) }
+  if (!r.ok) {
+    // 供應商的錯誤訊息（例如「模型忙碌」）一起回給前端與紀錄；只取錯誤說明，不含請求內容與金鑰
+    const j = (await r.json().catch(() => null)) as { error?: { message?: unknown } } | { error?: { message?: unknown } }[] | null
+    const why = (Array.isArray(j) ? j[0]?.error?.message : j?.error?.message) ?? ''
+    const info = { model, upstream: r.status, reason: (typeof why === 'string' ? why : '').slice(0, 160) }
+    logger.warn({ provider: p.key, ...info }, 'AI 供應商回應錯誤')
+    if (r.status === 429) throw new HttpError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA', info)
+    if (r.status === 401 || r.status === 403) throw new HttpError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY', info)
+    if (r.status === 404 || r.status === 400) throw new HttpError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL', info)
+    throw new HttpError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', info)
+  }
   const d = (await r.json().catch(() => null)) as { choices?: { message?: { content?: unknown } }[] } | null
   let c = d?.choices?.[0]?.message?.content
   if (Array.isArray(c)) c = c.map((x) => (typeof x === 'object' && x ? (x as { text?: string }).text ?? '' : String(x))).join('')
@@ -136,14 +142,16 @@ export async function complete(p: Provider, model: string, msgs: { role: string;
   return c
 }
 
-/** 免費模型常忙碌、單一模型額度用完或下架：自動改用同一家的其他模型，最多 3 個、總時間不超過 25 秒才換下一個 */
+/** 免費模型常忙碌、單一模型額度用完或下架：自動改用同一家的其他模型，最多 3 個 */
 export async function completeWithFallback(p: Provider, model: string, msgs: { role: string; content: unknown }[]): Promise<[string, string]> {
-  const t0 = Date.now()
+  // 整體期限 60 秒（前端轉送上限 75 秒）；剩不到 15 秒就不再換模型
+  const deadline = Date.now() + 60_000
   const tries = [...new Set([model, ...(await models(p)).filter((m) => m !== model).slice(0, 2)])]
   let last: unknown = null
   for (const [i, m] of tries.entries()) {
-    if (i > 0 && Date.now() - t0 > 25_000) break
-    try { return [await complete(p, m, msgs), m] } catch (e) {
+    const left = Math.floor((deadline - Date.now()) / 1000)
+    if (i > 0 && left < 15) break
+    try { return [await complete(p, m, msgs, Math.max(5, Math.min(AI_LIMITS.timeoutSec, left))), m] } catch (e) {
       last = e
       if (!(e instanceof HttpError) || !['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY'].includes(e.code)) throw e
     }

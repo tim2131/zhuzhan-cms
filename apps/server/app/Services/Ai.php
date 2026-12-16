@@ -171,21 +171,29 @@ final class Ai
     }
 
     /* ------------------------------------------------------------ 呼叫供應商 */
-    public static function complete(array $p, string $model, array $messages): string
+    public static function complete(array $p, string $model, array $messages, ?int $timeout = null): string
     {
         if ($p['key'] === 'mock') return self::mock($messages);
         try {
-            $req = Http::withToken($p['secret'])->acceptJson()->asJson()->timeout(self::limits()['timeoutSec'])->connectTimeout(10);
+            $req = Http::withToken($p['secret'])->acceptJson()->asJson()->timeout($timeout ?? self::limits()['timeoutSec'])->connectTimeout(10);
             if ($p['key'] === 'openrouter') $req = $req->withHeaders(['HTTP-Referer' => 'https://zhuzhan-cms.vercel.app', 'X-Title' => 'ZHUZHAN CMS']);
             $r = $req->post($p['base'] . '/chat/completions', ['model' => $model, 'messages' => $messages, 'temperature' => 0.4, 'max_tokens' => 6000]);
         } catch (ConnectionException) {
-            throw new ApiError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT');
+            throw new ApiError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT', ['model' => $model]);
+        } catch (\Throwable $e) {
+            Log::warning('AI 供應商連線失敗', ['provider' => $p['key'], 'model' => $model, 'error' => mb_substr($e->getMessage(), 0, 200)]);
+            throw new ApiError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', ['model' => $model]);
         }
-        if (!$r->successful()) Log::warning('AI 供應商回應錯誤', ['provider' => $p['key'], 'model' => $model, 'status' => $r->status(), 'body' => mb_substr((string) $r->body(), 0, 400)]);
-        if ($r->status() === 429) throw new ApiError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA');
-        if (in_array($r->status(), [401, 403], true)) throw new ApiError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY');
-        if ($r->status() === 404 || $r->status() === 400) throw new ApiError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL');
-        if (!$r->successful()) throw new ApiError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM');
+        if (!$r->successful()) {
+            // 供應商的錯誤訊息（例如「模型忙碌」）一起回給前端與紀錄，方便判斷；只取錯誤說明，不含請求內容與金鑰
+            $why = $r->json('error.message') ?? $r->json('0.error.message') ?? '';
+            $info = ['model' => $model, 'upstream' => $r->status(), 'reason' => mb_substr(is_string($why) ? $why : '', 0, 160)];
+            Log::warning('AI 供應商回應錯誤', $info + ['provider' => $p['key']]);
+            if ($r->status() === 429) throw new ApiError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA', $info);
+            if (in_array($r->status(), [401, 403], true)) throw new ApiError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY', $info);
+            if ($r->status() === 404 || $r->status() === 400) throw new ApiError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL', $info);
+            throw new ApiError(502, 'AI 服務暫時無法使用，請稍後再試', 'AI_UPSTREAM', $info);
+        }
         $content = $r->json('choices.0.message.content');
         if (is_array($content)) $content = implode('', array_map(fn ($x) => is_array($x) ? ($x['text'] ?? '') : (string) $x, $content));
         if (!is_string($content) || trim($content) === '') throw new ApiError(502, 'AI 沒有產生內容，請換個說法再試一次', 'AI_EMPTY');
@@ -198,13 +206,15 @@ final class Ai
      */
     public static function completeWithFallback(array $p, string $model, array $messages): array
     {
-        $t0 = microtime(true);
+        // 整體期限 60 秒（前端轉送上限 75 秒）；剩不到 15 秒就不再換模型
+        $deadline = microtime(true) + 60;
         $tries = array_values(array_unique(array_merge([$model], array_slice(array_values(array_diff(self::models($p), [$model])), 0, 2))));
         $last = null;
         foreach ($tries as $i => $m) {
-            if ($i > 0 && microtime(true) - $t0 > 25) break;
+            $left = (int) floor($deadline - microtime(true));
+            if ($i > 0 && $left < 15) break;
             try {
-                return [self::complete($p, $m, $messages), $m];
+                return [self::complete($p, $m, $messages, max(5, min(self::limits()['timeoutSec'], $left))), $m];
             } catch (ApiError $e) {
                 $last = $e;
                 if (!in_array($e->errCode, ['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY'], true)) throw $e;
