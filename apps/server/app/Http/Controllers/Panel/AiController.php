@@ -87,7 +87,7 @@ class AiController extends Controller
         $in = ['prompt' => $prompt, 'kind' => $kind, 'title' => (string) $title, 'target' => $target, 'pageHtml' => $pageHtml, 'selectedHtml' => $selectedHtml, 'attachments' => $atts, 'history' => $history, 'outline' => $outline, 'siteName' => $ctx->site['name']];
         $t0 = microtime(true);
         try {
-            $text = Ai::complete($p, $model, Ai::messages($in, Ai::systemPrompt($in, $media), (bool) $p['vision']));
+            [$text, $model] = Ai::completeWithFallback($p, $model, Ai::messages($in, Ai::systemPrompt($in, $media), (bool) $p['vision']));
             $out = Ai::clean(Ai::parse($text), $target === 'selected', count($outline));
         } catch (ApiError $e) {
             Ai::record($ctx, $pk, $model, false, (int) ((microtime(true) - $t0) * 1000));

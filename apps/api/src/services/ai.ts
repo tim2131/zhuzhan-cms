@@ -2,6 +2,7 @@
 // - 金鑰只在伺服器的環境變數；AI 回傳的 HTML 一律白名單淨化，只能用站內圖片與築站的元件
 // - 次數：每位訪客每小時／每天、全站每天各有上限
 import type { Request } from 'express'
+import { logger } from '../lib/logger'
 import sanitizeHtml from 'sanitize-html'
 import { AI_ACTION_TYPES, AI_KIND_LABEL, AI_LIMITS, AI_PROMPT_VERSION, AI_PROVIDERS, AI_SYSTEM_PROMPT, aiExamples, aiLayouts, type AiAction } from '@zz/shared'
 import { config } from '../config'
@@ -123,6 +124,7 @@ export async function complete(p: Provider, model: string, msgs: { role: string;
     if (p.key === 'openrouter') Object.assign(headers, { 'HTTP-Referer': 'https://zhuzhan-cms.vercel.app', 'X-Title': 'ZHUZHAN CMS' })
     r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 6000 }), signal: AbortSignal.timeout(AI_LIMITS.timeoutSec * 1000) })
   } catch { throw new HttpError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT') }
+  if (!r.ok) logger.warn({ provider: p.key, model, status: r.status, body: (await r.clone().text().catch(() => '')).slice(0, 400) }, 'AI 供應商回應錯誤')
   if (r.status === 429) throw new HttpError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA')
   if (r.status === 401 || r.status === 403) throw new HttpError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY')
   if (r.status === 404 || r.status === 400) throw new HttpError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL')
@@ -132,6 +134,21 @@ export async function complete(p: Provider, model: string, msgs: { role: string;
   if (Array.isArray(c)) c = c.map((x) => (typeof x === 'object' && x ? (x as { text?: string }).text ?? '' : String(x))).join('')
   if (typeof c !== 'string' || !c.trim()) throw new HttpError(502, 'AI 沒有產生內容，請換個說法再試一次', 'AI_EMPTY')
   return c
+}
+
+/** 免費模型常忙碌、單一模型額度用完或下架：自動改用同一家的其他模型，最多 3 個、總時間不超過 25 秒才換下一個 */
+export async function completeWithFallback(p: Provider, model: string, msgs: { role: string; content: unknown }[]): Promise<[string, string]> {
+  const t0 = Date.now()
+  const tries = [...new Set([model, ...(await models(p)).filter((m) => m !== model).slice(0, 2)])]
+  let last: unknown = null
+  for (const [i, m] of tries.entries()) {
+    if (i > 0 && Date.now() - t0 > 25_000) break
+    try { return [await complete(p, m, msgs), m] } catch (e) {
+      last = e
+      if (!(e instanceof HttpError) || !['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY'].includes(e.code)) throw e
+    }
+  }
+  throw last
 }
 
 function mock(msgs: { role: string; content: unknown }[]): string {

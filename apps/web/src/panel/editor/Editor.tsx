@@ -317,9 +317,9 @@ export default function EditorPage({ kind }: { kind: Kind }) {
         </Menu>
         <span className="ed-sep hide-sm" />
         {aiUsable && <Button icon={<Sparkles />} className={`ed-ai-btn${aiOpen ? ' is-on' : ''}`} aria-pressed={aiOpen} onClick={() => setAiOpen(!aiOpen)} title="AI 助手：用一句話產生或修改內容"><span className="hide-xs">AI 助手</span></Button>}
-        <Button icon={<History />} className="hide-sm" onClick={() => leaveTo(revUrl)}>修訂版本{(content?.revisionCount ?? tpl?.revisionCount) ? <span className="num" style={{ opacity: .6 }}>　{content?.revisionCount ?? tpl?.revisionCount}</span> : null}</Button>
-        <Button icon={<Eye />} onClick={preview}><span className="hide-sm">預覽</span></Button>
-        {canEdit && <Button className="btn-outline" icon={<Save />} disabled={!ed} onClick={() => save()} title="儲存（Ctrl+S）" aria-label="儲存"><span className="hide-sm">儲存</span></Button>}
+        <Button icon={<History />} className="hide-sm" onClick={() => leaveTo(revUrl)} title="修訂版本" aria-label="修訂版本"><span className="hide-md">修訂版本{(content?.revisionCount ?? tpl?.revisionCount) ? <span className="num" style={{ opacity: .6 }}>　{content?.revisionCount ?? tpl?.revisionCount}</span> : null}</span></Button>
+        <Button icon={<Eye />} onClick={preview} title="預覽" aria-label="預覽"><span className="hide-md">預覽</span></Button>
+        {canEdit && <Button className="btn-outline" icon={<Save />} disabled={!ed} onClick={() => save()} title="儲存（Ctrl+S）" aria-label="儲存"><span className="hide-md">儲存</span></Button>}
         {canEdit && primary && <Button variant="primary" icon={primary.mode === 'submit' ? <Send /> : <Check />} onClick={() => startPublish(primary.mode)}>{primary.label}</Button>}
         <Button className="mobile-only" icon={<PanelRight />} aria-label="設定面板" onClick={() => setPanes(panes === 'right' ? '' : 'right')} />
       </header>

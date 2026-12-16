@@ -36,7 +36,7 @@ aiRouter.post('/ai/assist', aiLimiter, express.json({ limit: '5mb' }), async (re
   const providers = Ai.providers()
   const pk = typeof d.provider === 'string' ? d.provider : ''
   if (!providers[pk]) fail('provider', Object.keys(providers).length ? '請選擇 AI 供應商' : '伺服器還沒有設定任何 AI 供應商的金鑰')
-  const model = typeof d.model === 'string' ? d.model.trim() : ''
+  let model = typeof d.model === 'string' ? d.model.trim() : ''
   if (providers[pk] && !(await Ai.models(providers[pk])).includes(model)) fail('model', '請選擇清單裡的模型')
   const prompt = typeof d.prompt === 'string' ? d.prompt.trim() : ''
   if (!prompt) fail('prompt', '請輸入需求'); else if (prompt.length > L.promptMax) fail('prompt', `需求最多 ${L.promptMax} 個字`)
@@ -86,7 +86,8 @@ aiRouter.post('/ai/assist', aiLimiter, express.json({ limit: '5mb' }), async (re
   const t0 = Date.now()
   let out
   try {
-    const text = await Ai.complete(p, model, Ai.messages(input, Ai.systemPrompt(input, media), p.vision))
+    let text: string
+    ;[text, model] = await Ai.completeWithFallback(p, model, Ai.messages(input, Ai.systemPrompt(input, media), p.vision))
     out = Ai.clean(Ai.parse(text), target === 'selected', outline.length)
   } catch (e) { await Ai.record(req, pk, model, false, Date.now() - t0); throw e }
   const ms = Date.now() - t0

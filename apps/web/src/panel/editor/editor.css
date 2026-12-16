@@ -7,6 +7,10 @@
 .ed-top .btn-primary:hover { --b: #33a0b3; --bd: #33a0b3; }
 .ed-top .btn-outline { --bd: var(--editor-line); }
 .ed-top .btn[disabled] { opacity: .35; }
+/* 工具列空間不夠時：裝置切換不換行；次要按鈕只留圖示（滑過有提示） */
+.ed-top .seg { flex-wrap: nowrap; flex: none; }
+@media (max-width: 1320px) { .ed-top .hide-md { display: none !important; } }
+@media (max-width: 960px) { .ed-top .ed-status, .ed-top .ed-sep { display: none; } .ed-title { min-width: 60px; } }
 .ed-title { background: transparent; border: 1px solid transparent; color: var(--editor-ink); font: 600 15px var(--font); height: 34px; padding: 0 8px; border-radius: 6px; min-width: 80px; width: 26ch; max-width: 40vw; text-overflow: ellipsis; }
 .ed-title:hover { border-color: var(--editor-line); }
 .ed-title:focus { outline: none; border-color: #2a8ea0; background: var(--editor-chrome-2); }

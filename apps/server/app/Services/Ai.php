@@ -11,6 +11,7 @@ use DOMElement;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Masterminds\HTML5;
 
 /**
@@ -180,6 +181,7 @@ final class Ai
         } catch (ConnectionException) {
             throw new ApiError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT');
         }
+        if (!$r->successful()) Log::warning('AI 供應商回應錯誤', ['provider' => $p['key'], 'model' => $model, 'status' => $r->status(), 'body' => mb_substr((string) $r->body(), 0, 400)]);
         if ($r->status() === 429) throw new ApiError(429, '這個 AI 服務的免費額度暫時用完了，請稍後再試或改用其他模型', 'AI_QUOTA');
         if (in_array($r->status(), [401, 403], true)) throw new ApiError(503, 'AI 服務的金鑰無效或沒有權限，請管理者檢查伺服器設定', 'AI_KEY');
         if ($r->status() === 404 || $r->status() === 400) throw new ApiError(502, '這個模型目前無法使用，請改選其他模型', 'AI_MODEL');
@@ -188,6 +190,27 @@ final class Ai
         if (is_array($content)) $content = implode('', array_map(fn ($x) => is_array($x) ? ($x['text'] ?? '') : (string) $x, $content));
         if (!is_string($content) || trim($content) === '') throw new ApiError(502, 'AI 沒有產生內容，請換個說法再試一次', 'AI_EMPTY');
         return $content;
+    }
+
+    /**
+     * 免費模型常常忙碌（503）、單一模型額度用完（429）或下架（404）：自動改用同一家的其他模型再試，
+     * 最多試 3 個，而且總時間不超過前端轉送的上限。回傳 [內容, 實際使用的模型]
+     */
+    public static function completeWithFallback(array $p, string $model, array $messages): array
+    {
+        $t0 = microtime(true);
+        $tries = array_values(array_unique(array_merge([$model], array_slice(array_values(array_diff(self::models($p), [$model])), 0, 2))));
+        $last = null;
+        foreach ($tries as $i => $m) {
+            if ($i > 0 && microtime(true) - $t0 > 25) break;
+            try {
+                return [self::complete($p, $m, $messages), $m];
+            } catch (ApiError $e) {
+                $last = $e;
+                if (!in_array($e->errCode, ['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY'], true)) throw $e;
+            }
+        }
+        throw $last;
     }
 
     /** 測試用：不連網，依需求回傳固定的結果（含一段惡意 HTML，用來驗證淨化） */
