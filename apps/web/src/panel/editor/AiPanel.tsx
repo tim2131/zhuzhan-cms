@@ -158,7 +158,7 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
         const e = (data as { error?: { message?: string; code?: string; details?: { model?: string; upstream?: number; reason?: string } } } | null)?.error
         // 供應商給的原因（例如模型忙碌）附在後面，方便判斷要不要換模型
         const d = e?.details && typeof e.details === 'object' && 'model' in e.details ? e.details : null
-        const why = d ? `（${[d.model, d.upstream, d.reason].filter(Boolean).join('・')}）` : ''
+        const why = d ? `（${[d.model, d.upstream, d.reason].filter(Boolean).join(' ')}）` : ''
         throw new ApiError(r.status, (e?.message ?? (r.status === 503 || r.status === 504 ? 'AI 服務或伺服器暫時沒有回應，請稍後再試' : '連線發生問題，請稍後再試')) + why, e?.code)
       }
       const res = data as AiReply

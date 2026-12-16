@@ -177,7 +177,11 @@ final class Ai
         try {
             $req = Http::withToken($p['secret'])->acceptJson()->asJson()->timeout($timeout ?? self::limits()['timeoutSec'])->connectTimeout(10);
             if ($p['key'] === 'openrouter') $req = $req->withHeaders(['HTTP-Referer' => 'https://zhuzhan-cms.vercel.app', 'X-Title' => 'ZHUZHAN CMS']);
-            $r = $req->post($p['base'] . '/chat/completions', ['model' => $model, 'messages' => $messages, 'temperature' => 0.4, 'max_tokens' => 6000]);
+            $body = ['model' => $model, 'messages' => $messages, 'temperature' => 0.4, 'max_tokens' => 6000];
+            $extra = is_array($p['extra'] ?? null) ? $p['extra'] : [];
+            $r = $req->post($p['base'] . '/chat/completions', $body + $extra);
+            // 模型不支援額外參數（例如思考程度）時回 400：拿掉再試一次
+            if ($extra && $r->status() === 400) $r = $req->post($p['base'] . '/chat/completions', $body);
         } catch (ConnectionException) {
             throw new ApiError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT', ['model' => $model]);
         } catch (\Throwable $e) {
@@ -208,8 +212,11 @@ final class Ai
     {
         // 整體期限 60 秒（前端轉送上限 75 秒）；剩不到 15 秒就不再換模型
         $deadline = microtime(true) + 60;
-        $tries = array_values(array_unique(array_merge([$model], array_slice(array_values(array_diff(self::models($p), [$model])), 0, 2))));
-        $last = null;
+        // 備援先用輕量（lite）模型：回應最快，最不容易逾時
+        $others = array_values(array_diff(self::models($p), [$model]));
+        usort($others, fn ($a, $b) => (int) !str_contains($a, 'lite') <=> (int) !str_contains($b, 'lite'));
+        $tries = array_values(array_unique(array_merge([$model], array_slice($others, 0, 2))));
+        $last = null; $tried = [];
         foreach ($tries as $i => $m) {
             $left = (int) floor($deadline - microtime(true));
             if ($i > 0 && $left < 15) break;
@@ -217,10 +224,13 @@ final class Ai
                 return [self::complete($p, $m, $messages, max(5, min(self::limits()['timeoutSec'], $left))), $m];
             } catch (ApiError $e) {
                 $last = $e;
-                if (!in_array($e->errCode, ['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY'], true)) throw $e;
+                $d = is_array($e->details) ? $e->details : [];
+                $tried[] = trim(implode(' ', array_filter([$m, $d['upstream'] ?? $e->errCode, $d['reason'] ?? ''])));
+                if (!in_array($e->errCode, ['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY', 'AI_TIMEOUT'], true)) throw $e;
             }
         }
-        throw $last;
+        // 每個試過的模型與失敗原因都回給前端，方便判斷
+        throw new ApiError($last->status, $last->getMessage(), $last->errCode, ['model' => implode('／', $tried)]);
     }
 
     /** 測試用：不連網，依需求回傳固定的結果（含一段惡意 HTML，用來驗證淨化） */

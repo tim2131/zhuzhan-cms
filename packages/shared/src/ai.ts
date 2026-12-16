@@ -7,11 +7,13 @@ import { B, BUILTIN_LAYOUTS, X } from './blocks'
  */
 export const AI_PROVIDERS = [
   { key: 'gemini', label: 'Google Gemini', env: 'AI_GEMINI_KEY', modelsEnv: 'AI_GEMINI_MODELS', base: 'https://generativelanguage.googleapis.com/v1beta/openai', vision: true,
-    include: 'gemini-[0-9.]+-(flash|pro)', exclude: 'image|embedding|tts|audio|live|native|vision|thinking-exp|computer|robotics|omni', prefer: ['flash'] },
+    include: 'gemini-[0-9.]+-(flash|pro)', exclude: 'image|embedding|tts|audio|live|native|vision|thinking-exp|computer|robotics|omni', prefer: ['flash'],
+    // 新一代模型預設會「想很久」，產生網頁不需要：思考程度調低，回應快很多（模型不支援時會自動拿掉再試）
+    extra: { reasoning_effort: 'low' } as Record<string, string> },
   { key: 'groq', label: 'Groq', env: 'AI_GROQ_KEY', modelsEnv: 'AI_GROQ_MODELS', base: 'https://api.groq.com/openai/v1', vision: false,
-    include: 'llama|gpt-oss|qwen|kimi|deepseek|mistral', exclude: 'guard|whisper|tts|playai|prompt|safeguard|vision|8b', prefer: ['gpt-oss-120b', '70b'] },
+    include: 'llama|gpt-oss|qwen|kimi|deepseek|mistral', exclude: 'guard|whisper|tts|playai|prompt|safeguard|vision|8b', prefer: ['gpt-oss-120b', '70b'], extra: {} as Record<string, string> },
   { key: 'openrouter', label: 'OpenRouter（免費模型）', env: 'AI_OPENROUTER_KEY', modelsEnv: 'AI_OPENROUTER_MODELS', base: 'https://openrouter.ai/api/v1', vision: false,
-    include: ':free$', exclude: 'vision|embed', prefer: [] as string[] },
+    include: ':free$', exclude: 'vision|embed', prefer: [] as string[], extra: {} as Record<string, string> },
 ] as const
 export type AiProviderKey = (typeof AI_PROVIDERS)[number]['key']
 

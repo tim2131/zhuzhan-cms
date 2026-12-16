@@ -1161,7 +1161,10 @@
     "exclude": "image|embedding|tts|audio|live|native|vision|thinking-exp|computer|robotics|omni",
     "prefer": [
      "flash"
-    ]
+    ],
+    "extra": {
+     "reasoning_effort": "low"
+    }
    },
    {
     "key": "groq",
@@ -1175,7 +1178,8 @@
     "prefer": [
      "gpt-oss-120b",
      "70b"
-    ]
+    ],
+    "extra": {}
    },
    {
     "key": "openrouter",
@@ -1186,7 +1190,8 @@
     "vision": false,
     "include": ":free$",
     "exclude": "vision|embed",
-    "prefer": []
+    "prefer": [],
+    "extra": {}
    }
   ],
   "limits": {

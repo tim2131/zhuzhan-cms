@@ -122,7 +122,12 @@ export async function complete(p: Provider, model: string, msgs: { role: string;
   try {
     const headers: Record<string, string> = { Authorization: `Bearer ${p.secret}`, 'Content-Type': 'application/json', Accept: 'application/json' }
     if (p.key === 'openrouter') Object.assign(headers, { 'HTTP-Referer': 'https://zhuzhan-cms.vercel.app', 'X-Title': 'ZHUZHAN CMS' })
-    r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify({ model, messages: msgs, temperature: 0.4, max_tokens: 6000 }), signal: AbortSignal.timeout(timeoutSec * 1000) })
+    const body = { model, messages: msgs, temperature: 0.4, max_tokens: 6000 }
+    const extra = (p as { extra?: Record<string, string> }).extra ?? {}
+    const signal = AbortSignal.timeout(timeoutSec * 1000)
+    r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify({ ...body, ...extra }), signal })
+    // 模型不支援額外參數（例如思考程度）時回 400：拿掉再試一次
+    if (Object.keys(extra).length && r.status === 400) r = await fetch(p.base + '/chat/completions', { method: 'POST', headers, body: JSON.stringify(body), signal })
   } catch { throw new HttpError(504, 'AI 服務沒有回應（逾時），請稍後再試，或改用其他模型', 'AI_TIMEOUT', { model }) }
   if (!r.ok) {
     // 供應商的錯誤訊息（例如「模型忙碌」）一起回給前端與紀錄；只取錯誤說明，不含請求內容與金鑰
@@ -146,17 +151,23 @@ export async function complete(p: Provider, model: string, msgs: { role: string;
 export async function completeWithFallback(p: Provider, model: string, msgs: { role: string; content: unknown }[]): Promise<[string, string]> {
   // 整體期限 60 秒（前端轉送上限 75 秒）；剩不到 15 秒就不再換模型
   const deadline = Date.now() + 60_000
-  const tries = [...new Set([model, ...(await models(p)).filter((m) => m !== model).slice(0, 2)])]
-  let last: unknown = null
+  // 備援先用輕量（lite）模型：回應最快，最不容易逾時
+  const others = (await models(p)).filter((m) => m !== model).sort((a, b) => Number(!a.includes('lite')) - Number(!b.includes('lite')))
+  const tries = [...new Set([model, ...others.slice(0, 2)])]
+  let last: HttpError | null = null
+  const tried: string[] = []
   for (const [i, m] of tries.entries()) {
     const left = Math.floor((deadline - Date.now()) / 1000)
     if (i > 0 && left < 15) break
     try { return [await complete(p, m, msgs, Math.max(5, Math.min(AI_LIMITS.timeoutSec, left))), m] } catch (e) {
+      if (!(e instanceof HttpError) || !['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY', 'AI_TIMEOUT'].includes(e.code)) throw e
       last = e
-      if (!(e instanceof HttpError) || !['AI_UPSTREAM', 'AI_QUOTA', 'AI_MODEL', 'AI_EMPTY'].includes(e.code)) throw e
+      const d = (e.details ?? {}) as { upstream?: number; reason?: string }
+      tried.push([m, d.upstream ?? e.code, d.reason ?? ''].filter(Boolean).join(' '))
     }
   }
-  throw last
+  // 每個試過的模型與失敗原因都回給前端，方便判斷
+  throw new HttpError(last!.status, last!.message, last!.code, { model: tried.join('／') })
 }
 
 function mock(msgs: { role: string; content: unknown }[]): string {
