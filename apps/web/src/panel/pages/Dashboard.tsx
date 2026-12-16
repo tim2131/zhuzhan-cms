@@ -1,10 +1,10 @@
 // 儀表板：依角色顯示需要處理的事（待審核、被退回、注意事項），以及快速新增
 import { Link, useNavigate } from 'react-router'
-import { AlertTriangle, ArrowRight, CheckCircle2, Eye, FilePlus2, FileText, Image, Info, Inbox, LogIn, Newspaper, Upload, Users } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, Eye, FilePlus2, FileText, Image, Info, Inbox, LogIn, Newspaper, Sparkles, Upload, Users } from 'lucide-react'
 import { api } from '../../lib/api'
 import { useLoad } from '../../lib/hooks'
 import { useSession } from '../../lib/session'
-import type { ListItem } from '../../lib/types'
+import type { AiCatalog, ListItem } from '../../lib/types'
 import { ago, Button, Empty, StatusBadge, useUI } from '../../ui/ui'
 import { useCrumbs } from '../Layout'
 
@@ -18,8 +18,11 @@ export default function Dashboard() {
   const { data } = useLoad(() => api.get<Dash>('/panel/dashboard'), [])
   const hour = Number(new Intl.DateTimeFormat('en', { hour: 'numeric', hour12: false, timeZone: 'Asia/Taipei' }).format(new Date()))
   const hello = hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安'
-  const create = async (kind: 'page' | 'post') => {
-    try { const r = await api.post<{ id: number }>('/panel/contents', { kind, title: kind === 'page' ? '未命名頁面' : '未命名文章' }); nav(`/panel/${kind === 'page' ? 'pages' : 'posts'}/${r.id}/edit`) } catch (e) { ui.fail(e) }
+  // 有權限、站台開啟且伺服器設定了供應商，才顯示「用 AI 建立頁面」
+  const { data: ai } = useLoad(() => (can('ai.use') && can('page.edit') ? api.get<AiCatalog>('/panel/ai/catalog').catch(() => null) : Promise.resolve(null)), [])
+  const aiReady = !!(ai?.enabled && ai.canUse && ai.configured)
+  const create = async (kind: 'page' | 'post', withAi = false) => {
+    try { const r = await api.post<{ id: number }>('/panel/contents', { kind, title: kind === 'page' ? '未命名頁面' : '未命名文章' }); nav(`/panel/${kind === 'page' ? 'pages' : 'posts'}/${r.id}${withAi ? '?ai=1' : ''}`) } catch (e) { ui.fail(e) }
   }
   const editLink = (i: ListItem) => `/panel/${i.kind === 'page' ? 'pages' : 'posts'}/${i.id}`
   const stats = [
@@ -78,6 +81,7 @@ export default function Dashboard() {
           <section className="card">
             <div className="card-h"><h2>快速新增</h2></div>
             <div className="card-b quick">
+              {aiReady && <Button plain className="quick-ai" onClick={() => create('page', true)}><Sparkles /><span><span className="quick-ai-t">用 AI 建立頁面</span><span className="quick-ai-s">說一句需求，AI 幫你排好版面，不滿意可以一鍵復原</span></span><ArrowRight className="quick-ai-go" /></Button>}
               {can('page.edit') && <Button plain onClick={() => create('page')}><FilePlus2 />新增頁面</Button>}
               {can('post.edit') && <Button plain onClick={() => create('post')}><Newspaper />寫一篇文章</Button>}
               {can('media.upload') && can('media.view') && <Button plain onClick={() => nav('/panel/media?upload=1')}><Upload />上傳檔案</Button>}

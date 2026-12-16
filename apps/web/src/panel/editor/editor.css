@@ -7,7 +7,7 @@
 .ed-top .btn-primary:hover { --b: #33a0b3; --bd: #33a0b3; }
 .ed-top .btn-outline { --bd: var(--editor-line); }
 .ed-top .btn[disabled] { opacity: .35; }
-.ed-title { background: transparent; border: 1px solid transparent; color: var(--editor-ink); font: 600 15px var(--font); height: 34px; padding: 0 8px; border-radius: 6px; min-width: 80px; width: 26ch; max-width: 40vw; }
+.ed-title { background: transparent; border: 1px solid transparent; color: var(--editor-ink); font: 600 15px var(--font); height: 34px; padding: 0 8px; border-radius: 6px; min-width: 80px; width: 26ch; max-width: 40vw; text-overflow: ellipsis; }
 .ed-title:hover { border-color: var(--editor-line); }
 .ed-title:focus { outline: none; border-color: #2a8ea0; background: var(--editor-chrome-2); }
 .ed-status { font-size: 12px; color: var(--editor-muted); white-space: nowrap; }
@@ -132,13 +132,31 @@
 @media (max-width: 600px) {
   .ed-top { gap: 2px; padding: 0 6px; }
   .ed-top .spacer { display: none; }
-  .ed-title { min-width: 0; width: auto; flex: 1 1 60px; max-width: none; }
+  .ed-title { min-width: 0; width: auto; flex: 1 1 60px; max-width: none; padding: 0 4px; }
 }
 
 /* ── AI 助手：取代右側設定欄的位置（同一欄、同樣深色），手機上蓋住整個編輯區 ── */
 .ed.has-ai .ed-body { grid-template-columns: 272px minmax(0, 1fr) 340px; }
 .ed.has-ai .ed-side.right { display: none; }
+/* 工具列的 AI 助手：品牌色漸層，一眼就找得到 */
+.ed-top .btn.ed-ai-btn { --b: linear-gradient(135deg, #2a8ea0, #5b6fd8); --bd: transparent; --c: #fff; background: linear-gradient(135deg, #2a8ea0, #5b6fd8); font-weight: 600; box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset, 0 4px 14px rgba(70,110,210,.28); }
+.ed-top .btn.ed-ai-btn:hover { background: linear-gradient(135deg, #33a0b3, #6b7ee2); }
+.ed-top .btn.ed-ai-btn.is-on { background: #22343a; box-shadow: 0 0 0 1px #5b8fd8 inset; }
 .ed-top .btn.is-on { --b: #22343a; --bd: #2a8ea0; --c: #fff; }
+@media (max-width: 600px) { .ed-top .hide-xs { display: none !important; } .ed-top .btn.ed-ai-btn { padding: 0 9px; } }
+
+/* 空白頁：畫布中間的「用 AI 開始」卡片（外框不擋拖曳，只有卡片可以點） */
+.ed-ai-start { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; pointer-events: none; }
+.ed-ai-start-card { pointer-events: auto; width: min(460px, 100%); max-height: 100%; overflow: auto; background: #1d2026; color: var(--editor-ink); border: 1px solid #34404a; border-radius: 14px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,.45); text-align: center; }
+.ed-ai-start-ic { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #2a8ea0, #5b6fd8); color: #fff; }
+.ed-ai-start-card h2 { margin: 12px 0 6px; font-size: 19px; line-height: 1.35; color: #fff; }
+.ed-ai-start-card p { margin: 0 0 16px; font-size: 13px; line-height: 1.7; color: var(--editor-muted); }
+.ed-ai-start-eg { display: grid; gap: 8px; text-align: left; }
+.ed-ai-start-eg button { display: block; width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid #34404a; background: #252a31; color: var(--editor-ink); font: inherit; font-size: 13px; line-height: 1.5; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.ed-ai-start-eg button:hover, .ed-ai-start-eg button:focus-visible { border-color: #2a8ea0; background: #22343a; }
+.ed-ai-start-go { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; padding: 9px 16px; border: 0; border-radius: 9px; background: linear-gradient(135deg, #2a8ea0, #5b6fd8); color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ed-ai-start-go:hover { filter: brightness(1.08); }
+@media (max-width: 600px) { .ed-ai-start { padding: 12px; } .ed-ai-start-card { padding: 18px 16px; } .ed-ai-start-card h2 { font-size: 17px; } }
 .ed-ai { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--editor-chrome); border-left: 1px solid var(--editor-line); position: relative; }
 .ed-ai.is-drag::after { content: '放開以附加檔案'; position: absolute; inset: 8px; border: 2px dashed #2a8ea0; border-radius: 10px; background: rgba(34, 52, 58, .85); color: #fff; display: grid; place-items: center; font-weight: 700; z-index: 3; }
 .ed-ai-h { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 14px; border-bottom: 1px solid var(--editor-line); flex: none; color: #fff; }

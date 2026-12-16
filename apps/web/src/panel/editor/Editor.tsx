@@ -52,7 +52,11 @@ export default function EditorPage({ kind }: { kind: Kind }) {
   const [reject, setReject] = useState(false)
   const [compare, setCompare] = useState(false)
   const [ai, setAi] = useState<AiCatalog | null>(null)
-  const [aiOpen, setAiOpen] = useState(false)
+  const [aiOpen, setAiOpenRaw] = useState(false)
+  const [aiPrefill, setAiPrefill] = useState<{ text: string; n: number } | undefined>()
+  const [empty, setEmpty] = useState(false)
+  // 記住使用者有沒有收合 AI 側欄：沒收合過的話，桌機進編輯器就直接打開
+  const setAiOpen = (v: boolean) => { setAiOpenRaw(v); try { localStorage.setItem('zz:ai:open', v ? '1' : '0') } catch { /* 無痕模式 */ } }
   const [, setTick] = useState(0)
   const baseRef = useRef<string | null>(null)
   const dirtyRef = useRef(false)
@@ -124,6 +128,25 @@ export default function EditorPage({ kind }: { kind: Kind }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cfg, body])
   useEffect(() => () => { ed?.destroy() }, [ed])
+  const canEdit = isTpl ? !!tpl?.canEdit : !!content?.can.edit
+  const reviewing = !!content?.can.review
+  const aiUsable = !!(ai?.enabled && ai.canUse && ai.configured && canEdit)
+  useEffect(() => {
+    if (!aiUsable || !ed) return
+    let pref: string | null = null
+    try { pref = localStorage.getItem('zz:ai:open') } catch { /* 無痕模式 */ }
+    // 從儀表板「用 AI 建立頁面」進來（?ai=1）一律打開；其他情況桌機預設打開，使用者收合過就記住
+    if (sp.get('ai') === '1' || (pref !== '0' && window.innerWidth > 1100)) setAiOpenRaw(true)
+  }, [aiUsable, ed, sp])
+  // 空白頁：畫布中間顯示「用 AI 開始這一頁」
+  useEffect(() => {
+    if (!ed) return
+    const upd = () => setEmpty((ed.getWrapper()?.components().length ?? 0) === 0)
+    upd()
+    ed.on('component:add component:remove load', upd)
+    return () => { ed.off('component:add component:remove load', upd) }
+  }, [ed])
+  const startWithAi = (text: string) => { setAiOpen(true); setAiPrefill({ text, n: Date.now() }) }
   useEffect(() => { if (sp.get('preview') && ed) { preview(); } /* 從列表點「預覽」直接開 */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ed])
 
@@ -256,8 +279,6 @@ export default function EditorPage({ kind }: { kind: Kind }) {
   const changeDevice = (d: string) => { setDevice(d); ed?.setDevice(d) }
   const um = ed?.UndoManager
   const status = content?.status
-  const canEdit = isTpl ? !!tpl?.canEdit : !!content?.can.edit
-  const reviewing = !!content?.can.review
   const primary = useMemo(() => {
     if (isTpl || !content) return null
     if (content.can.publish) return content.visibility === 'draft' ? { label: '發布', mode: 'publish' as const } : { label: '更新', mode: 'publish' as const }
@@ -295,7 +316,7 @@ export default function EditorPage({ kind }: { kind: Kind }) {
           </>)}
         </Menu>
         <span className="ed-sep hide-sm" />
-        {ai?.enabled && ai.canUse && ai.configured && canEdit && <Button icon={<Sparkles />} className={aiOpen ? 'is-on' : ''} aria-pressed={aiOpen} onClick={() => setAiOpen(!aiOpen)} title="AI 助手"><span className="hide-sm">AI 助手</span></Button>}
+        {aiUsable && <Button icon={<Sparkles />} className={`ed-ai-btn${aiOpen ? ' is-on' : ''}`} aria-pressed={aiOpen} onClick={() => setAiOpen(!aiOpen)} title="AI 助手：用一句話產生或修改內容"><span className="hide-xs">AI 助手</span></Button>}
         <Button icon={<History />} className="hide-sm" onClick={() => leaveTo(revUrl)}>修訂版本{(content?.revisionCount ?? tpl?.revisionCount) ? <span className="num" style={{ opacity: .6 }}>　{content?.revisionCount ?? tpl?.revisionCount}</span> : null}</Button>
         <Button icon={<Eye />} onClick={preview}><span className="hide-sm">預覽</span></Button>
         {canEdit && <Button className="btn-outline" icon={<Save />} disabled={!ed} onClick={() => save()} title="儲存（Ctrl+S）" aria-label="儲存"><span className="hide-sm">儲存</span></Button>}
@@ -344,6 +365,24 @@ export default function EditorPage({ kind }: { kind: Kind }) {
           {!reviewing && content?.status === 'rejected' && content.rejectReason && (
             <div className="ed-review" style={{ background: '#3a1714', color: '#ffc4bd' }}><XCircle size={16} />被退回：{content.rejectReason}　修改後請再按「送審」。</div>
           )}
+          {aiUsable && empty && !reviewing && (
+            <div className="ed-ai-start" role="region" aria-label="用 AI 開始">
+              <div className="ed-ai-start-card">
+                <span className="ed-ai-start-ic" aria-hidden="true"><Sparkles size={22} /></span>
+                <h2>用 AI 開始這{isTpl ? '個模板' : kind === 'post' ? '篇文章' : '一頁'}</h2>
+                <p>說一句想要的內容，AI 會排好版面放進畫布，套用前會列出改了什麼，也能一鍵復原。也可以從左側拖曳元件自己排。</p>
+                <div className="ed-ai-start-eg">
+                  {(part === 'header' ? ['做一個有 Logo、主選單和「聯絡我們」按鈕的頁首', '做一個置中的 Logo 頁首，選單放在下方']
+                    : part === 'footer' ? ['做一個三欄頁尾：聯絡資訊、快速連結、社群', '做一個簡單的頁尾：版權與隱私權連結']
+                    : kind === 'post' ? ['寫一篇 300 字的活動回顧，分成三個小標題', '寫一篇新品上市公告，最後放報名按鈕']
+                    : ['做一個活動介紹頁：主視覺、三個亮點、報名按鈕', '做一個常見問題頁，列出 6 題問答', '做一個聯絡我們頁：地址、電話、營業時間']).map((t) => (
+                    <button key={t} type="button" onClick={() => startWithAi(t)}>{t}</button>
+                  ))}
+                </div>
+                <button type="button" className="ed-ai-start-go" onClick={() => startWithAi('')}><Sparkles size={16} />自己輸入需求</button>
+              </div>
+            </div>
+          )}
           <div ref={host} style={{ height: '100%', paddingTop: reviewing || content?.review.status === 'pending' || content?.status === 'rejected' ? 44 : 0 }} />
         </div>
         <aside className="ed-side right" aria-label="設定">
@@ -363,7 +402,7 @@ export default function EditorPage({ kind }: { kind: Kind }) {
               } : undefined} />}
           </div>
         </aside>
-        {aiOpen && ed && ai && <AiPanel ed={ed} catalog={ai} kind={kind} part={part} savedAt={savedAt} canUpload={can('media.upload')} doc={doc} setDoc={setDocDirty} markDirty={() => setDirty(true)} onUsage={(u) => setAi((x) => (x ? { ...x, usage: u } : x))} onClose={() => setAiOpen(false)} />}
+        {aiOpen && ed && ai && <AiPanel ed={ed} catalog={ai} kind={kind} part={part} savedAt={savedAt} canUpload={can('media.upload')} doc={doc} setDoc={setDocDirty} markDirty={() => setDirty(true)} onUsage={(u) => setAi((x) => (x ? { ...x, usage: u } : x))} onClose={() => setAiOpen(false)} prefill={aiPrefill} />}
       </div>
 
       {picker && <MediaPicker accept={picker.accept} title={picker.accept === 'image' ? '選擇圖片' : '選擇檔案'} onPick={picker.done} onClose={() => setPicker(null)} />}

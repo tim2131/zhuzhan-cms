@@ -41,9 +41,11 @@ async function shrinkImage(file: File, maxBytes: number): Promise<{ blob: Blob; 
 interface Props {
   ed: GE; catalog: AiCatalog; kind: 'page' | 'post' | 'template'; part?: 'header' | 'footer'; savedAt: string | null; canUpload: boolean
   doc: DocState | null; setDoc: (p: Partial<DocState>) => void; markDirty: () => void; onUsage: (u: AiUsage) => void; onClose: () => void
+  /** 從畫布的「用 AI 開始」帶入需求（n 每次不同，才會重新帶入） */
+  prefill?: { text: string; n: number }
 }
 
-export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, doc, setDoc, markDirty, onUsage, onClose }: Props) {
+export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, doc, setDoc, markDirty, onUsage, onClose, prefill }: Props) {
   const pref = readPref()
   const firstProvider = catalog.providers.find((p) => p.key === pref.provider) ?? catalog.providers.find((p) => p.key === catalog.default?.provider) ?? catalog.providers[0]
   const [provider, setProvider] = useState(firstProvider?.key ?? '')
@@ -65,6 +67,11 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
   const busyRef = useRef(busy); busyRef.current = busy
   const listRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (!prefill) return
+    setInput(prefill.text)
+    requestAnimationFrame(() => { const el = inputRef.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) } })
+  }, [prefill])
   const fileRef = useRef<HTMLInputElement>(null)
   const L = catalog.limits
 

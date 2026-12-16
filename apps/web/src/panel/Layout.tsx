@@ -117,7 +117,12 @@ export default function PanelLayout() {
       )}
       <div className={`shell${mini ? ' is-mini' : ''}${drawer ? ' is-drawer' : ''}`}>
         <aside className="side" aria-label="後台選單">
-          <div className="side-brand"><Logo className="logo" /><div><b>築站</b><br /><small>ZHUZHAN CMS</small></div></div>
+          <div className="side-brand">
+            <Logo className="logo" /><div className="side-brand-t"><b>築站</b><br /><small>ZHUZHAN CMS</small></div>
+            <button type="button" className="side-toggle desktop-only" onClick={() => setMini(!mini)} aria-label={mini ? '展開側邊欄' : '收合側邊欄'} title={mini ? '展開側邊欄' : '收合側邊欄'} aria-expanded={!mini}>
+              {mini ? <PanelLeftOpen /> : <PanelLeftClose />}
+            </button>
+          </div>
           {me.sites.length > 1 ? (
             <Menu align="left" trigger={(p) => (
               <button type="button" className="site-switch" {...p} title={`目前站台：${me.site.name}`}>
@@ -156,9 +161,6 @@ export default function PanelLayout() {
           </nav>
           <div className="side-foot">
             <NavLink to="/panel/help" className={({ isActive }) => `nav-item${isActive ? ' is-active' : ''}`} title={mini ? '操作說明' : undefined}><BookOpen /><span>操作說明</span></NavLink>
-            <button type="button" className="nav-item desktop-only" style={{ border: 0, background: 'none', cursor: 'pointer', width: '100%' }} onClick={() => setMini(!mini)} aria-label={mini ? '展開側邊欄' : '收合側邊欄'}>
-              {mini ? <PanelLeftOpen /> : <PanelLeftClose />}<span>收合側邊欄</span>
-            </button>
           </div>
         </aside>
         {drawer && <div className="side-scrim" onClick={() => setDrawer(false)} />}

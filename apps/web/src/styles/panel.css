@@ -208,6 +208,14 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .side-brand .logo { height: 30px; width: auto; flex: none; }
 .side-brand b { font-size: 16px; letter-spacing: .02em; white-space: nowrap; }
 .side-brand small { color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .08em; white-space: nowrap; }
+/* 收合側邊欄：放在品牌列右側（選單最上方）；收合後只留這顆按鈕置中 */
+.side-toggle { margin-left: auto; flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transition: background var(--dur), color var(--dur); }
+.side-toggle:hover { background: var(--hover); color: var(--ink); }
+.side-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.side-toggle svg { width: 18px; height: 18px; }
+.shell.is-mini .side-brand { justify-content: center; padding: 0; }
+.shell.is-mini .side-brand .logo, .shell.is-mini .side-brand-t { display: none; }
+.shell.is-mini .side-toggle { margin: 0; }
 .site-switch { margin: 12px 12px 4px; display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); cursor: pointer; text-align: left; transition: border-color var(--dur); position: relative; }
 .site-switch:hover { border-color: var(--line-strong); }
 .site-switch[disabled] { cursor: default; }
@@ -254,6 +262,8 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
   .side { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform var(--dur-page) var(--ease); box-shadow: var(--shadow-pop); }
   .shell.is-drawer .side { transform: none; }
   .shell.is-mini .side-brand b, .shell.is-mini .side-brand small, .shell.is-mini .site-switch .meta, .shell.is-mini .nav-group-t, .shell.is-mini .nav-item span { display: revert; }
+  .shell.is-mini .side-brand { justify-content: flex-start; padding: 0 16px; }
+  .shell.is-mini .side-brand .logo, .shell.is-mini .side-brand-t { display: revert; }
   .side-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 29; animation: fade var(--dur); }
   .mobile-only { display: inline-flex; }
   .desktop-only { display: none !important; }
@@ -297,6 +307,13 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .quick button { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); cursor: pointer; text-align: left; font-weight: 600; transition: border-color var(--dur), transform var(--dur); }
 .quick button:hover { border-color: var(--brand); transform: translateY(-1px); }
 .quick svg { width: 20px; height: 20px; color: var(--brand); }
+/* 儀表板「用 AI 建立頁面」：橫跨整列、品牌色漸層 */
+.quick button.quick-ai { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 12px; border: 0; color: #fff; background: linear-gradient(135deg, #1f7f91, #4f62c9); }
+.quick button.quick-ai:hover { filter: brightness(1.06); }
+.quick-ai > svg { color: #fff !important; flex: none; }
+.quick-ai > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.quick-ai-t { font-size: 15px; }
+.quick-ai-s { font-size: 12.5px; font-weight: 400; opacity: .9; line-height: 1.5; }
 
 /* ------------------------------------------------------------ 媒體庫 */
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 14px; }
