@@ -79,18 +79,52 @@ window.__X = (function () {
     for (const k of el.childNodes) if (!plainInline(k)) return false
     return true
   }
-  function segs(el, out) {
+  // 段落換行位置：逐字量瀏覽器把它排在第幾行，換行處插入「\n」，Figma 端照同樣的位置斷行（字寬略有差異也不會多一個字或少一個字）
+  function brokenText(k, cs, tr, out) {
+    const raw = k.nodeValue, pre = /pre/.test(cs.whiteSpace)
+    let buf = ''
+    for (let i = 0; i < raw.length; i++) {
+      const ch = raw[i], code = raw.charCodeAt(i)
+      if (!pre && /[ \t\n\r\f]/.test(ch)) { if (buf.endsWith(' ') || buf.endsWith('\n') || (buf === '' && tr.sp)) continue; buf += ' '; tr.sp = true; continue }
+      if (code >= 0xDC00 && code <= 0xDFFF) { buf += ch; continue }
+      const rg = document.createRange(); rg.setStart(k, i); rg.setEnd(k, Math.min(raw.length, i + (code >= 0xD800 && code <= 0xDBFF ? 2 : 1)))
+      const rr = [...rg.getClientRects()].find(r => r.width > 0.1)
+      if (rr) {
+        const cy = (rr.top + rr.bottom) / 2
+        let li = tr.groups.findIndex(g => cy >= g.t - 1 && cy <= g.b + 1)
+        if (li < 0) li = tr.cur
+        if (tr.cur >= 0 && li > tr.cur) {
+          buf = buf.replace(/ $/, '')
+          if (!buf && out.length) out[out.length - 1].s = out[out.length - 1].s.replace(/ $/, '')
+          if (pre) buf = buf.replace(/\n$/, '')
+          buf += '\n'
+        }
+        if (li > tr.cur) tr.cur = li
+      }
+      buf += ch; tr.sp = false
+    }
+    return buf
+  }
+  function lineGroups(rects) {
+    const rs = [...rects].filter(r => r.width > 0.1).sort((p, q) => p.top - q.top)
+    const groups = []
+    // 行高比字體內容區小（例如襯線體大標題 line-height 1.3）時，上下兩行的框會重疊，所以改看「整個框都往下移超過自己高度的六成」才算新的一行
+    for (const r of rs) { const g = groups[groups.length - 1], k = 0.6 * r.height; if (g && !(r.top > g.t + k && r.bottom > g.b + k)) { g.b = Math.max(g.b, r.bottom) } else groups.push({ t: r.top, b: r.bottom }) }
+    return groups
+  }
+  function segs(el, out, tr) {
     for (const k of el.childNodes) {
       if (k.nodeType === 3) {
         const cs = getComputedStyle(k.parentElement)
         let s = k.nodeValue
-        if (!/pre/.test(cs.whiteSpace)) s = s.replace(/[ \t\n\r\f]+/g, ' ')
+        if (tr) s = brokenText(k, cs, tr, out)
+        else if (!/pre/.test(cs.whiteSpace)) s = s.replace(/[ \t\n\r\f]+/g, ' ')
         // text-transform（大寫、小寫、字首大寫）：照畫面上顯示的字
         if (cs.textTransform === 'uppercase') s = s.toUpperCase(); else if (cs.textTransform === 'lowercase') s = s.toLowerCase(); else if (cs.textTransform === 'capitalize') s = s.replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase())
         if (s) out.push({ s: deid(s), f: font(cs) })
       } else if (k.nodeType === 1) {
-        if (k.tagName === 'BR') out.push({ s: '\n', f: font(getComputedStyle(k.parentElement)) })
-        else if (vis(k) || getComputedStyle(k).display === 'inline') segs(k, out)
+        if (k.tagName === 'BR') { out.push({ s: '\n', f: font(getComputedStyle(k.parentElement)) }); if (tr) { tr.cur++; tr.sp = false } }
+        else if (vis(k) || getComputedStyle(k).display === 'inline') segs(k, out, tr)
       }
     }
     return out
@@ -118,7 +152,9 @@ window.__X = (function () {
       }
     return null
   }
-  function textNode(el, rects, ox, oy, segList) {
+  function textNode(el, rects, ox, oy, segList, src) {
+    // 多行文字：重新收集片段，在瀏覽器實際換行的位置插入換行（單行、截斷的文字不用）
+    if (src) { const gs = lineGroups(rects); if (gs.length > 1 && getComputedStyle(el).textOverflow !== 'ellipsis') segList = segs(src, [], { groups: gs, cur: -1, sp: false }) }
     // 合併相同樣式的片段、修剪頭尾空白
     const out = []
     for (const s of segList) {
@@ -357,7 +393,7 @@ window.__X = (function () {
     if (allPlain) {
       const range = document.createRange()
       if (absNodes.length) { range.setStartBefore(flowNodes[0]); range.setEndAfter(flowNodes[flowNodes.length - 1]) } else range.selectNodeContents(el)
-      const tn = textNode(el, range.getClientRects(), r.left, r.top, segs({ childNodes: flowNodes }, []))
+      const tn = textNode(el, range.getClientRects(), r.left, r.top, segs({ childNodes: flowNodes }, []), { childNodes: flowNodes })
       if (tn) kids.push(tn)
       for (const k of absNodes) {
         if (k.dataset && k.dataset.skip) continue
@@ -369,7 +405,7 @@ window.__X = (function () {
         if (k.nodeType === 3) {
           if (!k.nodeValue.trim()) continue
           const range = document.createRange(); range.selectNodeContents(k)
-          const tn = textNode(el, range.getClientRects(), r.left, r.top, segs({ childNodes: [k] }, []))
+          const tn = textNode(el, range.getClientRects(), r.left, r.top, segs({ childNodes: [k] }, []), { childNodes: [k] })
           if (tn) kids.push(tn)
         } else if (k.nodeType === 1) {
           if (k.dataset && k.dataset.skip) continue
@@ -378,7 +414,7 @@ window.__X = (function () {
           const cks = getComputedStyle(k)
           if (cks.display === 'inline' && plainInline(k) && !k.dataset.hot) {
             const range = document.createRange(); range.selectNodeContents(k)
-            const tn = textNode(k, range.getClientRects(), r.left, r.top, segs(k, []))
+            const tn = textNode(k, range.getClientRects(), r.left, r.top, segs(k, []), k)
             if (tn) kids.push(tn)
           } else kids.push(frameOf(k, r.left, r.top, depth + 1))
         }
