@@ -440,6 +440,8 @@ function attachFrames(n, frames) {
       }, [toTop, ARROW])
       await p.addScriptTag({ content: LIB })
       const root = await p.evaluate(() => window.__X.grab(document.querySelector('#root')))
+      // 畫面底色：#root 沒有底色時用 body／html 的背景色（後台的暖灰底），Figma 畫面框才不會是白的
+      if (!root.bg) root.bg = await p.evaluate(() => { for (const el of [document.querySelector('#root'), document.body, document.documentElement]) { const m = getComputedStyle(el).backgroundColor.match(/rgba?\(([^)]+)\)/); if (!m) continue; const v = m[1].split(',').map(Number); const a = v.length > 3 ? v[3] : 1; if (a > 0) return [v[0] / 255, v[1] / 255, v[2] / 255, a] } return null })
       attachFrames(root, frames)
       root.n = '畫面'
       await p.screenshot({ path: path.join(__dirname, 'out', id + '.png'), fullPage: !fixed })

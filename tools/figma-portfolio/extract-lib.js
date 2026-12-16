@@ -284,7 +284,10 @@ window.__X = (function () {
         let ang = 180
         if (/deg/.test(parts[0])) ang = parseFloat(parts.shift())
         else if (/^to /.test(parts[0])) { const d = parts.shift(); ang = { 'to bottom': 180, 'to top': 0, 'to right': 90, 'to left': 270 }[d] || 180 }
-        const stops = parts.map((p0, i) => { const cm = p0.match(/rgba?\([^)]+\)/); const pos = p0.replace(/rgba?\([^)]+\)/, '').trim(); return { c: col(cm && cm[0]), p: pos ? parseFloat(pos) / 100 : i / Math.max(parts.length - 1, 1) } }).filter(x => x.c)
+        // 透明色標（transparent → rgba(0,0,0,0)）：用相鄰色標的顏色、透明度 0，漸層才會像瀏覽器一樣從透明淡入（例如輪播文字底下的暗色漸層）
+        const raw = parts.map((p0, i) => { const cm = p0.match(/rgba?\([^)]+\)/); const pos = p0.replace(/rgba?\([^)]+\)/, '').trim(); const v = cm ? cm[0].replace(/rgba?\(|\)/g, '').split(',').map(Number) : null; return { c: col(cm && cm[0]), clear: !!(v && v.length > 3 && v[3] === 0), p: pos ? parseFloat(pos) / 100 : i / Math.max(parts.length - 1, 1) } })
+        raw.forEach((x, i) => { if (!x.c && x.clear) { const nb = raw.slice(i + 1).concat(raw.slice(0, i).reverse()).find(y => y.c); if (nb) x.c = [nb.c[0], nb.c[1], nb.c[2], 0] } })
+        const stops = raw.filter(x => x.c).map(x => ({ c: x.c, p: x.p }))
         if (stops.length >= 2) n.gr = { a: ang, s: stops }
       }
     }

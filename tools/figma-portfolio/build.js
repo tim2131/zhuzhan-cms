@@ -35,8 +35,15 @@ if (mode === 'build') {
   batch = { label: what + ' · ' + devs.map(d => ({ d: '桌機', t: '平板', p: '手機' })[d]).join('／') + ' ' + states.length + ' 張', states, images }
 } else if (mode === 'links') batch = { label: '原型連線＋流程起點', links: true }
 else if (mode === 'cover') batch = { label: '封面說明', cover: true }
+else if (mode === 'rootbg') {
+  // out/*.json 的畫面底色（root.bg）→ 只更新 Figma 畫面框的底色
+  const map = {}
+  for (const f of fs.readdirSync(path.join(__dirname, 'out'))) if (f.endsWith('.json')) { const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'out', f), 'utf8')); if (d.root && d.root.bg) map[d.id] = d.root.bg }
+  batch = { label: '補畫面底色 ' + Object.keys(map).length + ' 張', rootbg: map }
+}
 else if (mode === 'export') batch = { label: '匯出比對', export: true, exportIds: arg ? arg.split(',') : null }
 else { console.log('用法見檔頭'); process.exit(1) }
+if (process.env.AUTORUN) batch.autorun = process.env.AUTORUN
 const code = SRC.replace('/*BATCH*/{}', JSON.stringify(batch))
 fs.writeFileSync(path.join(__dirname, process.env.OUT || 'code.js'), code)
 console.log(process.env.OUT || 'code.js', (code.length / 1024).toFixed(0) + 'KB', batch.label)

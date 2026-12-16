@@ -185,6 +185,12 @@ async function main() {
   await migrate()
   if (BATCH.states) await runBuild()
   if (BATCH.export) { await runExport(); say('完成。'); return }
+  // 只補畫面底色（body 的背景色）：不重建畫面
+  if (BATCH.rootbg) {
+    let n = 0
+    for (const k of await allFrames()) { const c = BATCH.rootbg[k.getPluginData('sid')]; if (c) { k.fills = [paint(c)]; n++ } }
+    say('✓ 補上畫面底色 ' + n + ' 張'); say('完成。'); return
+  }
   if (BATCH.links) {
     await wireLinks()
     for (const d of DEVS) { const pg = figma.root.children.find(x => x.name === PAGES[d]); if (pg) { const c = pg.children.find(n => n.getPluginData('cover') === '1'); if (c) c.remove(); makeCover(pg, d); relayout(pg) } }
@@ -197,3 +203,9 @@ figma.ui.onmessage = async m => {
   if (m.type === 'run') { try { await main() } catch (e) { say('✗ ' + String(e.stack || e.message || e)) } }
 }
 figma.ui.postMessage({ type: 'info', text: BATCH.label || '' })
+// 自動執行（AUTORUN=1 產生的批次）：外掛重新載入後直接執行，完成後在「下載」資料夾留一個 zz-done-<代號>.txt，
+// 不必操作畫面也能知道這一批做完了（重建大量畫面時不用一直佔用使用者的螢幕）
+if (BATCH.autorun) setTimeout(async () => {
+  try { await main() } catch (e) { say('✗ ' + String(e.stack || e.message || e)) }
+  figma.ui.postMessage({ type: 'file', name: 'zz-done-' + BATCH.autorun + '.txt', text: out.join('\n'), mime: 'text/plain' })
+}, 800)

@@ -541,6 +541,8 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .t-comp th:first-child { width: 40%; }
 .t-comp th:not(:first-child), .t-comp td:not(:first-child) { width: 20%; text-align: center; }
 .t-comp td:not(:first-child) .switch { justify-content: center; }
+/* 手機：欄寬只有 70px 左右，表頭左右留白縮小，「編輯器可用」才不會超出欄位 */
+@media (max-width: 600px) { .t-comp th, .t-comp td { padding-left: 6px; padding-right: 6px; } }
 @media (max-width: 600px) { .row-actions > a[target="_blank"] { display: none; } }
 /* 網站設定：AI 使用紀錄（收合） */
 .ai-recent summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 4px 0; }
