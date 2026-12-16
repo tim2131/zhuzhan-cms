@@ -70,7 +70,8 @@ export default function StylePanel({ ed, theme, canSite, globalCss, setGlobalCss
     const keys = ['color', 'font-size', 'font-weight', 'text-align', 'line-height', 'background-color', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right', 'margin-top', 'margin-bottom', 'border-radius', 'border-width', 'border-style', 'border-color', 'max-width', 'box-shadow']
     apply(Object.fromEntries(keys.map((k) => [k, ''])))
   }
-  const swatches = [theme.colors.primary, theme.colors.secondary, theme.colors.accent, theme.colors.text, theme.colors.muted, theme.colors.surface, '#ffffff']
+  // 主題色可能有重複（例如強調色與主色相同），去掉重複才不會出現兩個一樣的色塊
+  const swatches = [...new Set([theme.colors.primary, theme.colors.secondary, theme.colors.accent, theme.colors.text, theme.colors.muted, theme.colors.surface, '#ffffff'].map((c) => c.toLowerCase()))]
   const fg = style.color, bg = style['background-color']
   const lowContrast = fg && bg && /^#[0-9a-f]{6}$/i.test(fg) && /^#[0-9a-f]{6}$/i.test(bg) && contrast(fg, bg) < 4.5
 

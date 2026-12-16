@@ -17,6 +17,8 @@ export interface GjsOpts {
   lists: { navs: Option[]; banners: Option[]; marquees: Option[]; categories: Option[] }
   pickMedia: (accept: 'image' | 'any', done: (m: { src: string; alt: string; name: string; size: number }) => void) => void
   editHtml: (current: string, done: (html: string) => void) => void
+  /** 編輯器內的提示（例如貼上的位置不對） */
+  notify?: (msg: string) => void
   html: string; css: string
   /** 只畫頁首或頁尾時，畫布不需要整頁高度 */
   part?: 'header' | 'footer'
@@ -237,6 +239,19 @@ export function createEditor(o: GjsOpts): Editor {
   } })
   // 圖片雙擊預設會開內建素材庫，改成我們的媒體庫
   ed.Commands.add('open-assets', { run: (e: Editor, s: unknown, opts: { target?: Component }) => { e.runCommand('zz-open-assets', opts); return undefined as never } } as never)
+
+  // Ctrl+V 貼上：放不進目前位置時說明原因（預設是什麼都不發生）
+  const paste = ed.Commands.get('core:paste')
+  if (paste) ed.Commands.add('core:paste', { ...paste, run(e: Editor, sender: unknown, opts: Record<string, unknown> = {}) {
+    const clip = (e.getModel().get('clipboard') as Component[] | null) ?? []
+    const sel = e.getSelected()
+    if (clip.length && sel) {
+      const parent = sel.parent() ?? e.getWrapper()!
+      const bad = clip.find((c) => !e.Components.canMove(parent, c, sel.index() + 1).result)
+      if (bad) { o.notify?.(`「${bad.getName()}」不能放在「${parent.getName()}」裡。請先選取可以放的位置（例如區段或欄位裡的元件），再貼上。`); return undefined as never }
+    }
+    return (paste as unknown as { run: (...a: unknown[]) => never }).run.call(this, e, sender, opts)
+  } } as never)
 
   // 畫布：套用全站樣式變數、字型與全站 CSS（全站 CSS 排在頁面樣式之後，和前台順序相同）
   const injectTheme = () => {

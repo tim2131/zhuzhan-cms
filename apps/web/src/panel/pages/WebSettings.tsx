@@ -1,12 +1,12 @@
 // 網站設定：名稱、首頁、語言、品牌識別（Logo、網站圖示）、SEO、分享圖、修訂保留份數、快取
 import { useEffect, useState, type ReactNode } from 'react'
-import { ImagePlus, RefreshCw, X } from 'lucide-react'
+import { ImagePlus, RefreshCw, Sparkles, X } from 'lucide-react'
 import type { WebSettings as WS } from '@zz/shared'
 import { api } from '../../lib/api'
 import { useErrors, useLoad, useUnsavedGuard } from '../../lib/hooks'
 import { useSession } from '../../lib/session'
-import type { Media } from '../../lib/types'
-import { Button, Field, FormErrors, invalid, Switch, useUI } from '../../ui/ui'
+import type { AiCatalog, Media } from '../../lib/types'
+import { ago, Button, Field, FormErrors, invalid, Switch, useUI } from '../../ui/ui'
 import MediaPicker from '../shared/MediaPicker'
 import { useCrumbs } from '../Layout'
 
@@ -15,6 +15,8 @@ export default function WebSettings() {
   const { me, can, refresh } = useSession()
   const ui = useUI()
   const { data } = useLoad(() => api.get<{ settings: WS; images: Record<ImgKey, string | null>; homeOptions: { id: number; title: string }[] }>('/panel/settings/web'), [])
+  const { data: ai } = useLoad(() => api.get<AiCatalog>('/panel/ai/catalog').catch(() => null), [])
+  const { data: recent } = useLoad(() => api.get<{ items: { at: string; user: string; provider: string; model: string; promptVersion: string; ok: boolean; ms: number }[] }>('/panel/ai/recent').catch(() => null), [])
   const [s, setS] = useState<WS | null>(null)
   const [img, setImg] = useState<Partial<Record<ImgKey, string | null>>>({})
   const [pick, setPick] = useState<ImgKey | null>(null)
@@ -28,7 +30,7 @@ export default function WebSettings() {
   const set = (p: Partial<WS>) => { setS({ ...s, ...p }); setDirty(true) }
   const save = async () => {
     clear()
-    try { const r = await api.put<{ message: string }>('/panel/settings/web', { siteName: s.siteName, description: s.description, homePageId: s.homePageId, favicon: s.favicon, logo: s.logo ?? null, shareImage: s.shareImage, lang: s.lang, backToTop: s.backToTop, noindex: s.noindex, googleVerify: s.googleVerify, revisions: s.revisions, cache: s.cache, alertEmail: s.alertEmail }); ui.ok(r.message); setDirty(false); await refresh() }
+    try { const r = await api.put<{ message: string }>('/panel/settings/web', { siteName: s.siteName, description: s.description, homePageId: s.homePageId, favicon: s.favicon, logo: s.logo ?? null, shareImage: s.shareImage, lang: s.lang, backToTop: s.backToTop, noindex: s.noindex, googleVerify: s.googleVerify, revisions: s.revisions, cache: s.cache, alertEmail: s.alertEmail, ai: { enabled: !!s.ai?.enabled, provider: s.ai?.provider ?? '', model: s.ai?.model ?? '' } }); ui.ok(r.message); setDirty(false); await refresh() }
     catch (e) { take(e); ui.fail(e) }
   }
   const clearCache = async (scope: 'site' | 'all') => {
@@ -74,6 +76,22 @@ export default function WebSettings() {
               {can('setting.cache') && <Button icon={<RefreshCw />} onClick={() => clearCache('site')}>清除本站快取</Button>}
               {me!.site.isMain && can('tenant.manage') && <Button icon={<RefreshCw />} onClick={() => clearCache('all')}>清除全站快取</Button>}
             </div>
+          </div></section>
+          <section className="card" id="ai"><div className="card-h"><h2><Sparkles size={18} style={{ verticalAlign: '-3px', marginRight: 6 }} />AI 助手</h2></div><div className="card-b stack">
+            <Switch checked={!!s.ai?.enabled} onChange={(v) => set({ ai: { provider: s.ai?.provider ?? '', model: s.ai?.model ?? '', enabled: v } })} label="在編輯器開啟 AI 助手" />
+            <div className="help">開啟後，有「使用編輯器的 AI 助手」權限的人可以在版型編輯器請 AI 排版、改寫內容。AI 產生的內容一律經過安全過濾，套用前會列出改了什麼，也能一鍵復原。</div>
+            {ai && !ai.configured && <div className="notice warn">伺服器還沒有設定任何 AI 供應商的金鑰（例如 Google Gemini 的 AI_GEMINI_KEY），設定之後這裡就能選擇。</div>}
+            {ai && ai.configured && <div className="grid-2">
+              <Field label="預設供應商" htmlFor="ws-ap"><select id="ws-ap" className="select" value={s.ai?.provider || ai.default?.provider || ''} onChange={(e) => set({ ai: { enabled: !!s.ai?.enabled, provider: e.target.value, model: '' } })}>{ai.providers.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></Field>
+              <Field label="預設模型" htmlFor="ws-am"><select id="ws-am" className="select" value={s.ai?.model || ''} onChange={(e) => set({ ai: { enabled: !!s.ai?.enabled, provider: s.ai?.provider || ai.default?.provider || '', model: e.target.value } })}><option value="">自動選擇</option>{(ai.providers.find((p) => p.key === (s.ai?.provider || ai.default?.provider))?.models ?? []).map((m) => <option key={m} value={m}>{m}</option>)}</select></Field>
+            </div>}
+            {recent && recent.items.length > 0 && <details className="ai-recent"><summary>最近的使用紀錄（{recent.items.length}）</summary>
+              <div className="table-wrap"><table className="table t-ai"><thead><tr><th>時間</th><th>使用者</th><th>模型</th><th>結果</th></tr></thead><tbody>
+                {recent.items.map((r, i) => <tr key={i}><td className="num">{ago(r.at)}</td><td>{r.user}</td><td className="mono" title={`提示詞版本 ${r.promptVersion}`}>{r.model}</td><td>{r.ok ? <span className="badge ok">成功 {(r.ms / 1000).toFixed(1)} 秒</span> : <span className="badge danger">失敗</span>}</td></tr>)}
+              </tbody></table></div>
+              <div className="help">只記錄時間、使用者、模型與結果，不保存輸入的內容。</div>
+            </details>}
+            {ai && <div className="help">使用免費方案：每位使用者每小時 {ai.usage.perHour} 次、每天 {ai.usage.perDay} 次；輸入的內容可能會被 AI 供應商用來改進服務，請勿輸入個資。</div>}
           </div></section>
           <section className="card"><div className="card-h"><h2>系統通知</h2></div><div className="card-b">
             <Field label="系統錯誤通知信箱" htmlFor="ws-m" error={errors.alertEmail} help="排程或背景工作失敗時寄到這裡（同一件事 10 分鐘內只寄一次，不附錯誤細節）。"><input id="ws-m" className="input" type="email" value={s.alertEmail} onChange={(e) => set({ alertEmail: e.target.value })} {...invalid(errors, 'alertEmail')} /></Field>

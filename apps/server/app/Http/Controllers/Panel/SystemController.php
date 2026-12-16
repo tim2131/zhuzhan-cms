@@ -96,6 +96,12 @@ class SystemController extends Controller
             if ($o[$k]['post'] === null) $s->fail('post', '格式不正確');
             $v->merge($k, $s);
         }
+        // AI 助手：舊版前端不會送這個欄位，沒送就保留原本的設定
+        if ($v->present('ai')) {
+            $a = is_array($data['ai'] ?? null) ? $data['ai'] : [];
+            $o['ai'] = ['enabled' => ($a['enabled'] ?? null) === true, 'provider' => is_string($a['provider'] ?? null) && preg_match('/^[a-z]{0,20}$/', $a['provider']) ? $a['provider'] : '', 'model' => is_string($a['model'] ?? null) && preg_match('/^[A-Za-z0-9._:\/-]{0,80}$/', $a['model']) ? $a['model'] : ''];
+            if (!is_bool($a['enabled'] ?? null)) $v->fail('ai', 'AI 助手設定格式不正確');
+        }
         $alert = $data['alertEmail'] ?? null;
         if (!is_string($alert)) $v->fail('alertEmail', '通知信箱格式不正確');
         else { $alert = strtolower(trim($alert)); if ($alert !== '' && !preg_match(Shared::EMAIL_RE, $alert)) $v->fail('alertEmail', '通知信箱格式不正確'); $o['alertEmail'] = $alert; }

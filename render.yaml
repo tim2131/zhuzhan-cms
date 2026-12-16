@@ -41,3 +41,13 @@ services:
         value: "720"
       - key: MAX_SANDBOXES
         value: "300"
+      # AI 助手（免費方案，至少填一個；金鑰只放這裡，不進 Git）：Google AI Studio／Groq／OpenRouter
+      - key: AI_GEMINI_KEY
+        sync: false
+      - key: AI_GROQ_KEY
+        sync: false
+      - key: AI_OPENROUTER_KEY
+        sync: false
+      # 全站每天最多呼叫幾次（保護免費額度）
+      - key: AI_GLOBAL_PER_DAY
+        value: "300"

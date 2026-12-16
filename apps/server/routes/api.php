@@ -3,6 +3,7 @@
 // 每個請求都會經過 api 群組：資安標頭 → 限流 → 沙盒／登入／CSRF（見 bootstrap/app.php）
 
 use App\Http\Controllers\AuthController as A;
+use App\Http\Controllers\Panel\AiController as AI;
 use App\Http\Controllers\Panel\ContentsController as C;
 use App\Http\Controllers\Panel\MediaController as M;
 use App\Http\Controllers\Panel\NavFeedsController as N;
@@ -161,6 +162,10 @@ Route::prefix('panel')->middleware('need:panel')->group(function () {
     Route::get('/components', [S::class, 'components'])->middleware('need:perm,component.manage');
     Route::put('/components', [S::class, 'saveComponents'])->middleware('need:perm,component.manage');
     Route::get('/editor/config', [S::class, 'editorConfig']);
+    // AI 助手：每個 IP 每小時另有上限（訪客與全站的次數在 Ai 服務裡計算）
+    Route::get('/ai/catalog', [AI::class, 'catalog']);
+    Route::get('/ai/recent', [AI::class, 'recent']);
+    Route::post('/ai/assist', [AI::class, 'assist'])->middleware('throttle.zz:ai');
 });
 
 // 其他 /api 網址一律回 JSON 404

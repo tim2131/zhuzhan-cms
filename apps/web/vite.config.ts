@@ -11,5 +11,9 @@ export default defineConfig({
     watch: process.env.DOCKER_POLL ? { usePolling: true, interval: 300 } : undefined,
   },
   css: { preprocessorOptions: { scss: { quietDeps: true, silenceDeprecations: ['import', 'global-builtin', 'color-functions', 'mixed-decls', 'if-function'] } } },
-  build: { chunkSizeWarningLimit: 1400 /* 編輯器（GrapesJS）約 1.3MB，只有進編輯器才載入 */ },
+  build: {
+    chunkSizeWarningLimit: 1400 /* 編輯器（GrapesJS）約 1.3MB，只有進編輯器才載入 */,
+    // 正式建置拿掉 console 與 debugger（Vite 8 改用 Oxc 壓縮，舊的 esbuild drop 設定不再生效）；開發模式照常保留
+    rolldownOptions: { output: { minify: { compress: { dropConsole: true, dropDebugger: true } } } },
+  },
 })

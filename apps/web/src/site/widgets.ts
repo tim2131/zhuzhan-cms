@@ -1,4 +1,6 @@
 import { wfetch } from '../lib/api'
+import { IMAGE_WIDTHS } from '@zz/shared'
+import SEED_WIDTHS from './seed-widths.json'
 // 動態元件：前台、預覽與編輯器畫布共用同一份程式（畫面才會一模一樣）
 // 內容 HTML 已在伺服器淨化；這裡由 API 資料組 HTML 時一律跳脫
 export interface WidgetCtx {
@@ -65,7 +67,7 @@ async function banner(el: HTMLElement, p: Props, ctx: WidgetCtx) {
   if (!d || !d.items.length) { el.innerHTML = ctx.editor ? '<div class="zz-empty">請在右側設定選擇橫幅，或到「橫幅」新增圖片</div>' : ''; return }
   const h = Number(p.height) || 420
   el.innerHTML = `<div class="zz-banner" role="region" aria-roledescription="${t.carousel}" aria-label="${t.slides}" style="--h:${h}px"><div class="zz-banner-track" tabindex="0">${d.items.map((it, i) => {
-    const img = `<img src="${esc(it.image!.src)}" alt="${esc(it.alt)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>${it.preText ? `<div class="zz-slide-cap"><div class="zz-container">${esc(it.preText)}</div></div>` : ''}`
+    const img = `<img src="${esc(it.image!.src)}"${srcsetAttr(it.image!.src, '100vw')} alt="${esc(it.alt)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>${it.preText ? `<div class="zz-slide-cap"><div class="zz-container">${esc(it.preText)}</div></div>` : ''}`
     return `<div class="zz-slide" role="group" aria-roledescription="${t.slideRole}" aria-label="${t.slide(i + 1, d.items.length)}">${it.href ? `<a href="${esc(safeHref(it.href))}">${img}</a>` : img}</div>`
   }).join('')}</div>${d.items.length > 1 ? `${p.arrows !== false ? '<button type="button" class="zz-banner-arrow prev" aria-label="${t.prevSlide}"></button><button type="button" class="zz-banner-arrow next" aria-label="${t.nextSlide}"></button>' : ''}<div class="zz-banner-dots">${d.items.map((_, i) => `<button type="button" aria-label="${t.slide(i + 1, d.items.length)}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>${p.autoplay ? `<button type="button" class="zz-banner-pause">${t.pauseSlides}</button>` : ''}` : ''}</div>`
   const track = el.querySelector<HTMLElement>('.zz-banner-track')!
@@ -106,7 +108,7 @@ async function postCards(el: HTMLElement, p: Props, ctx: WidgetCtx) {
   const qs = new URLSearchParams({ per: String(Number(p.count) || 6) }); if (p.category) qs.set('category', String(p.category))
   const d = await getJson<PostsData>(`/api/pub/${ctx.site}/posts?${qs}`)
   const head = p.title ? `<div class="zz-cards-head"><div>${p.subtitle ? `<span class="zz-kick">${esc(p.subtitle)}</span>` : ''}<h2>${esc(p.title)}</h2></div>${p.moreHref && p.moreHref !== '#' ? `<a href="${esc(ctx.base + String(p.moreHref).replace(/^\/t\/[^/]+/, ''))}">${esc(p.more || t.more)} →</a>` : ''}</div>` : ''
-  const cards = d?.items.length ? `<div class="zz-cards zz-cols-${Number(p.cols) || 3}" style="--cols:${Number(p.cols) || 3}">${d.items.map((it) => `<a class="zz-post" href="${esc(safeHref(it.url))}"${it.external ? ' target="_blank" rel="noopener noreferrer"' : ''}><div class="zz-post-img">${it.image ? `<img src="${esc(it.image.src)}" alt="" loading="lazy">` : ''}</div><div class="zz-post-body"><div class="zz-post-meta">${it.category ? `<span class="cat">${esc(it.category.name)}</span>` : ''}<time datetime="${esc(it.publishedAt)}">${dateFmt(ctx.lang, it.publishedAt)}</time>${it.external ? `<span>${t.external}<span class="zz-sr">${t.newWin}</span></span>` : ''}</div><div class="zz-post-title">${esc(it.title)}</div>${it.excerpt ? `<div class="zz-post-ex">${esc(it.excerpt)}</div>` : ''}</div></a>`).join('')}</div>` : `<div class="zz-empty">${t.noPosts}</div>`
+  const cards = d?.items.length ? `<div class="zz-cards zz-cols-${Number(p.cols) || 3}" style="--cols:${Number(p.cols) || 3}">${d.items.map((it) => `<a class="zz-post" href="${esc(safeHref(it.url))}"${it.external ? ' target="_blank" rel="noopener noreferrer"' : ''}><div class="zz-post-img">${it.image ? `<img src="${esc(it.image.src)}"${srcsetAttr(it.image.src, '(max-width: 600px) 100vw, (max-width: 1024px) 50vw, 400px')} alt="" loading="lazy">` : ''}</div><div class="zz-post-body"><div class="zz-post-meta">${it.category ? `<span class="cat">${esc(it.category.name)}</span>` : ''}<time datetime="${esc(it.publishedAt)}">${dateFmt(ctx.lang, it.publishedAt)}</time>${it.external ? `<span>${t.external}<span class="zz-sr">${t.newWin}</span></span>` : ''}</div><div class="zz-post-title">${esc(it.title)}</div>${it.excerpt ? `<div class="zz-post-ex">${esc(it.excerpt)}</div>` : ''}</div></a>`).join('')}</div>` : `<div class="zz-empty">${t.noPosts}</div>`
   el.innerHTML = head + cards
 }
 async function siteNews(el: HTMLElement, p: Props, ctx: WidgetCtx) {
@@ -164,9 +166,38 @@ export function initMotion(root: HTMLElement, preset: string, onScroll: boolean)
   targets.forEach((el) => io.observe(el))
 }
 
+const MEDIA_SRC = /^\/api\/media\/\d+\/file$/
+const SEED_SRC = /^\/seed\/([a-z0-9-]+)\.jpg$/
+/** 圖片的候選清單：媒體庫圖片由伺服器產生 WebP 縮小版（原圖較小就給原圖）；範例圖片用建置時產生好的檔案（tools/seed-webp.py） */
+function candidates(src: string): string | null {
+  if (MEDIA_SRC.test(src)) return [...IMAGE_WIDTHS.map((n) => `${src}?w=${n} ${n}w`), `${src} 2560w`].join(', ')
+  const m = SEED_SRC.exec(src)
+  const seed = m ? (SEED_WIDTHS as Record<string, { w: number; v: number[] }>)[m[1]] : undefined
+  if (!seed?.v.length) return null
+  return [...seed.v.map((n) => `/seed/${m![1]}-${n}.webp ${n}w`), `${src} ${seed.w}w`].join(', ')
+}
+/** 動態元件產生 HTML 時直接帶 srcset（在插入前就決定好，瀏覽器不會先抓一次原圖） */
+const srcsetAttr = (src: string, sizes: string) => { const set = candidates(src); return set ? ` srcset="${esc(set)}" sizes="${sizes}"` : '' }
+/**
+ * 圖片加上 srcset：依顯示寬度載入 640／1280／1920 的 WebP 縮小版。
+ * sizes 用圖片目前的版面寬度，看不到的圖（輪播其他張、收合的分頁）以螢幕寬度計
+ */
+export function responsiveImages(root: ParentNode) {
+  const vw = window.innerWidth || 1280
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[src]:not([srcset])')) {
+    const set = candidates(img.getAttribute('src') ?? '')
+    if (!set) continue
+    const w = Math.ceil(img.getBoundingClientRect().width)
+    img.sizes = w > 0 ? `${Math.min(w, vw)}px` : '100vw'
+    img.srcset = set
+    if (!img.hasAttribute('decoding')) img.decoding = 'async'
+  }
+}
+
 export async function hydrate(root: HTMLElement, ctx: WidgetCtx, disabled: string[] = []) {
   // 子站台關閉的元件：前台不顯示
   for (const k of disabled) root.querySelectorAll(`[data-zz-c="${k}"]`).forEach((el) => el.remove())
+  if (!ctx.editor) responsiveImages(root) // 編輯器畫布不改：元件的 src 會被使用者換掉，多出來的 srcset 會讓畫面停在舊圖
   initTabs(root)
   initMaps(root, ctx.editor)
   await Promise.all([...root.querySelectorAll<HTMLElement>('[data-zz]')].map((el) => mountWidget(el, ctx)))

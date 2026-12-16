@@ -3,12 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import type { Editor as GE } from 'grapesjs'
 import {
-  ArrowLeft, Check, CheckCircle2, ChevronDown, Eraser, Eye, History, Layers3, Monitor, PanelLeft, PanelRight, Redo2, Save, Send, ShieldAlert, Smartphone, Star, Tablet, Undo2, X, XCircle, AlertTriangle, Info, GitCompare,
+  ArrowLeft, Check, CheckCircle2, ChevronDown, Eraser, Eye, History, Layers3, Monitor, PanelLeft, PanelRight, Redo2, Save, Send, ShieldAlert, Smartphone, Sparkles, Star, Tablet, Undo2, X, XCircle, AlertTriangle, Info, GitCompare,
 } from 'lucide-react'
 import type { ThemeSettings } from '@zz/shared'
 import { api, ApiError } from '../../lib/api'
 import { useSession } from '../../lib/session'
-import type { Body, ContentDetail, Media, Term } from '../../lib/types'
+import type { AiCatalog, Body, ContentDetail, Media, Term } from '../../lib/types'
 import { Button, DialogHead, Field, Menu, Modal, StatusBadge, useUI } from '../../ui/ui'
 import MediaPicker from '../shared/MediaPicker'
 import RenderFrame from '../../site/RenderFrame'
@@ -16,6 +16,7 @@ import { runChecks, type Check as Chk } from './checks'
 import { createEditor, exportBody, LAYOUT_ICON, MINE_ICON, type Option } from './gjs'
 import StylePanel, { MotionPanel } from './StylePanel'
 import DocPanel, { type DocState } from './DocPanel'
+import AiPanel from './AiPanel'
 import './editor.css'
 
 type Kind = 'page' | 'post' | 'template'
@@ -50,6 +51,8 @@ export default function EditorPage({ kind }: { kind: Kind }) {
   const [publish, setPublish] = useState<null | { mode: 'publish' | 'submit'; checks: Chk[] }>(null)
   const [reject, setReject] = useState(false)
   const [compare, setCompare] = useState(false)
+  const [ai, setAi] = useState<AiCatalog | null>(null)
+  const [aiOpen, setAiOpen] = useState(false)
   const [, setTick] = useState(0)
   const baseRef = useRef<string | null>(null)
   const dirtyRef = useRef(false)
@@ -64,6 +67,7 @@ export default function EditorPage({ kind }: { kind: Kind }) {
     try {
       const [c, b] = await Promise.all([api.get<Config>('/panel/editor/config'), api.get<{ items: Block[] }>('/panel/blocks').catch(() => ({ items: [] }))])
       setCfg(c); setBlocks(b.items); setGlobalCss(c.theme.css)
+      void api.get<AiCatalog>('/panel/ai/catalog').then(setAi).catch(() => setAi(null))
       if (isTpl) {
         const t = await api.get<TemplateDetail>(`/panel/templates/${id}`)
         setTpl(t); baseRef.current = t.updatedAt
@@ -103,6 +107,7 @@ export default function EditorPage({ kind }: { kind: Kind }) {
         lists, html: body.html, css: body.css, part: part,
         pickMedia: (accept, done) => setPicker({ accept, done: (m) => done({ src: m.src, alt: m.alt, name: m.name, size: m.size }) }),
         editHtml: (value, done) => setHtmlEdit({ value, done }),
+        notify: (msg) => ui.toast('info', msg),
       })
       e.on('load', () => {
         setTimeout(() => setDirty(false), 300)
@@ -128,6 +133,8 @@ export default function EditorPage({ kind }: { kind: Kind }) {
     window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h)
   }, [])
   const setDocDirty = (patch: Partial<DocState>) => { setDoc((d) => ({ ...d!, ...patch })); setDirty(true) }
+  // 分頁標題：編輯中的標題（沒有標題時寫種類），不沿用上一頁的標題
+  useEffect(() => { document.title = `編輯：${doc?.title || (isTpl ? '模板' : kind === 'page' ? '頁面' : '文章')}｜築站` }, [doc?.title, isTpl, kind])
 
   /* ---------------------------------------------------------- 儲存 */
   const save = useCallback(async (opts: { visibility?: string; force?: boolean; silent?: boolean } = {}): Promise<boolean> => {
@@ -261,7 +268,7 @@ export default function EditorPage({ kind }: { kind: Kind }) {
   if (loadErr) return <div className="content"><div className="notice danger"><XCircle />{loadErr}　<Link to={listUrl}>回到列表</Link></div></div>
 
   return (
-    <div className={`ed${panes ? ` show-${panes}` : ''}`}>
+    <div className={`ed${panes ? ` show-${panes}` : ''}${aiOpen ? ' has-ai' : ''}`}>
       <header className="ed-top">
         <Button icon={<ArrowLeft />} aria-label="回到列表" onClick={() => leaveTo(listUrl)} />
         <Button className="mobile-only" icon={<PanelLeft />} aria-label="元件面板" onClick={() => setPanes(panes === 'left' ? '' : 'left')} />
@@ -288,6 +295,7 @@ export default function EditorPage({ kind }: { kind: Kind }) {
           </>)}
         </Menu>
         <span className="ed-sep hide-sm" />
+        {ai?.enabled && ai.canUse && ai.configured && canEdit && <Button icon={<Sparkles />} className={aiOpen ? 'is-on' : ''} aria-pressed={aiOpen} onClick={() => setAiOpen(!aiOpen)} title="AI 助手"><span className="hide-sm">AI 助手</span></Button>}
         <Button icon={<History />} className="hide-sm" onClick={() => leaveTo(revUrl)}>修訂版本{(content?.revisionCount ?? tpl?.revisionCount) ? <span className="num" style={{ opacity: .6 }}>　{content?.revisionCount ?? tpl?.revisionCount}</span> : null}</Button>
         <Button icon={<Eye />} onClick={preview}><span className="hide-sm">預覽</span></Button>
         {canEdit && <Button className="btn-outline" icon={<Save />} disabled={!ed} onClick={() => save()} title="儲存（Ctrl+S）" aria-label="儲存"><span className="hide-sm">儲存</span></Button>}
@@ -355,6 +363,7 @@ export default function EditorPage({ kind }: { kind: Kind }) {
               } : undefined} />}
           </div>
         </aside>
+        {aiOpen && ed && ai && <AiPanel ed={ed} catalog={ai} kind={kind} part={part} savedAt={savedAt} canUpload={can('media.upload')} doc={doc} setDoc={setDocDirty} markDirty={() => setDirty(true)} onUsage={(u) => setAi((x) => (x ? { ...x, usage: u } : x))} onClose={() => setAiOpen(false)} />}
       </div>
 
       {picker && <MediaPicker accept={picker.accept} title={picker.accept === 'image' ? '選擇圖片' : '選擇檔案'} onPick={picker.done} onClose={() => setPicker(null)} />}

@@ -82,7 +82,6 @@ export default function MediaPage() {
 
 /** 上傳：可以一次拖很多個；成功的列在清單，失敗的用提示列說明原因 */
 function UploadDialog({ cats, onClose, onDone }: { cats: Term[]; onClose: () => void; onDone: () => void }) {
-  const ui = useUI()
   const [over, setOver] = useState(false)
   const [cat, setCat] = useState<number | ''>('')
   const [done, setDone] = useState<Media[]>([])

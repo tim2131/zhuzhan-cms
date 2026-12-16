@@ -73,6 +73,8 @@ const webSchema = z.object({
   revisions: z.object({ page: z.number().int().min(1).max(50), post: z.number().int().min(1).max(50) }),
   cache: z.object({ page: z.number().int().min(0).max(1440), post: z.number().int().min(0).max(1440) }),
   alertEmail: z.union([z.literal(''), z.string().trim().email('通知信箱格式不正確')]),
+  // AI 助手：舊版前端不會送，沒送就保留原設定
+  ai: z.object({ enabled: z.boolean({ error: 'AI 助手設定格式不正確' }), provider: z.string().regex(/^[a-z]{0,20}$/).catch(''), model: z.string().regex(/^[A-Za-z0-9._:/-]{0,80}$/).catch('') }, { error: 'AI 助手設定格式不正確' }).optional(),
 })
 systemRouter.put('/settings/web', need('setting.web'), async (req, res) => {
   const v = body(req, webSchema)
@@ -85,6 +87,7 @@ systemRouter.put('/settings/web', need('setting.web'), async (req, res) => {
     if (!m) throw badRequest('圖片已被刪除，請重新選擇', { [k]: '圖片不存在' })
   }
   if (v.logo === undefined) delete (v as Partial<typeof v>).logo
+  if (v.ai === undefined) delete (v as Partial<typeof v>).ai
   const next: WebSettings = { ...req.site!.settings.web, ...v, siteName: plain(v.siteName), description: plain(v.description) }
   await saveSettings(pool, req.site!.id, 'web', next)
   await exec(pool, 'UPDATE sites SET name = ?, description = ?, lang = ? WHERE id = ?', [next.siteName, next.description, v.lang, req.site!.id])

@@ -88,6 +88,7 @@ docker compose up --build        # 正式版映像本機試跑：http://localhos
 1. TiDB：建立 Starter 叢集與資料庫 `zhuzhan`。
 2. Render：New → Blueprint 選這個 repo，填入 `DB_HOST`、`DB_USERNAME`、`DB_PASSWORD`、`CORS_ORIGINS`（Vercel 網址）、`EDGE_SECRET` 由 Render 自動產生。資料表在第一次啟動時自動建立。
 3. Vercel：匯入 repo（Framework 選 Other），環境變數 `API_ORIGIN`（Render 網址）、`EDGE_SECRET`（和 Render 相同）。
-4. GitHub：Settings → Secrets and variables → Actions → Variables 新增 `API_URL`（Render 網址）。
+4. AI 助手（選用）：在 Render 填 `AI_GEMINI_KEY`（Google AI Studio 免費金鑰），也可以加 `AI_GROQ_KEY`、`AI_OPENROUTER_KEY`；模型清單自動向供應商查詢。之後到後台「網站設定」開啟「在編輯器開啟 AI 助手」。本機測試可設 `AI_MOCK=1` 用模擬供應商（正式環境不會生效）。
+5. GitHub：Settings → Secrets and variables → Actions → Variables 新增 `API_URL`（Render 網址）。
 
 休眠中第一次開啟時，網站會顯示「正在喚醒示範伺服器」與進度，讀取類的請求會自動重試，不會出現錯誤頁。

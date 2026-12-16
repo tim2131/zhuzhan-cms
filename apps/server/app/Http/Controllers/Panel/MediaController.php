@@ -176,15 +176,75 @@ class MediaController extends Controller
     /** 讀檔（前台也用）：只給同一個沙盒；加 nosniff 與 sandbox CSP，即使內容有問題也不會執行 */
     public function file(string $id)
     {
-        $m = Db::one('SELECT name, mime, data FROM media WHERE id = ? AND sandbox_id = ?', [$this->id($id), $this->ctx->sandbox['id'] ?? '']);
+        $m = Db::one('SELECT id, name, mime, width, height, data FROM media WHERE id = ? AND sandbox_id = ?', [$this->id($id), $this->ctx->sandbox['id'] ?? '']);
         if (!$m || $m['data'] === null) throw ApiError::notFound('找不到檔案');
-        $inline = (bool) preg_match('#^(image|audio|video)/|application/pdf#', $m['mime']);
-        return response($m['data'], 200, [
-            'Content-Type' => $m['mime'],
+        // ?w=640|1280|1920：前台依螢幕寬度要縮小版（WebP）；不在清單內的寬度、非點陣圖或原圖已經夠小，就給原圖
+        $w = (int) request()->query('w', 0);
+        $data = $m['data']; $mime = $m['mime'];
+        if ($w && in_array($w, Shared::c('imageWidths'), true)) [$data, $mime] = self::variant($m, $w);
+        $inline = (bool) preg_match('#^(image|audio|video)/|application/pdf#', $mime);
+        // 版本標記：檔案沒變就回 304，瀏覽器沿用快取（換檔、裁切後內容不同，標記跟著變）
+        $etag = '"' . md5($data) . '"';
+        $cache = ['ETag' => $etag, 'Cache-Control' => 'private, max-age=3600, must-revalidate', 'Vary' => 'Accept-Encoding'];
+        if (trim((string) request()->headers->get('if-none-match')) === $etag) return response('', 304, $cache);
+        $name = $mime === $m['mime'] ? $m['name'] : preg_replace('/\.[^.]+$/', '', $m['name']) . "-{$w}.webp";
+        return response($data, 200, $cache + [
+            'Content-Type' => $mime,
             'Content-Security-Policy' => "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
-            'Cache-Control' => 'private, max-age=3600',
-            'Content-Disposition' => ($inline ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode($m['name']),
+            'Content-Disposition' => ($inline ? 'inline' : 'attachment') . "; filename*=UTF-8''" . rawurlencode($name),
             'Cross-Origin-Resource-Policy' => 'same-site',
         ]);
+    }
+
+    /** 取得（或產生並存起來）寬度 $w 的 WebP 縮小版；做不出來就回原圖 */
+    private static function variant(array $m, int $w): array
+    {
+        $orig = [$m['data'], $m['mime']];
+        if (!in_array($m['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)) return $orig; // GIF 可能是動畫、SVG 本來就是向量
+        if ($m['width'] !== null && (int) $m['width'] <= $w) return $orig;
+        $src = md5($m['data']);
+        $row = Db::one('SELECT src_etag, mime, data FROM media_variants WHERE media_id = ? AND width = ?', [$m['id'], $w]);
+        if ($row && $row['src_etag'] === $src) return [$row['data'], $row['mime']];
+        $out = self::resize($m['data'], $w);
+        if ($out === null || strlen($out) >= strlen($m['data'])) return $orig; // 縮完反而比較大就沒意義
+        try {
+            Db::exec('REPLACE INTO media_variants (media_id, width, src_etag, mime, data, created_at) VALUES (?, ?, ?, ?, ?, ?)', [$m['id'], $w, $src, 'image/webp', $out, J::now()]);
+        } catch (\Throwable) { /* 同時有兩個請求在做也沒關係，下次就有了 */ }
+        return [$out, 'image/webp'];
+    }
+
+    /** 以 GD 等比縮到寬 $w 並轉成 WebP；像素太多（避免吃光記憶體）或環境不支援時回 null */
+    public static function resize(string $data, int $w): ?string
+    {
+        if (!function_exists('imagewebp') || !function_exists('imagecreatefromstring')) return null;
+        $info = @getimagesizefromstring($data);
+        if (!$info || $info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > 24_000_000) return null;
+        if ($info[0] <= $w) return null;
+        $img = @imagecreatefromstring($data);
+        if (!$img) return null;
+        // 手機照片常用 EXIF 記錄方向，瀏覽器顯示原圖會轉正；GD 不會，先依方向轉好（縮小版不帶 EXIF）
+        $img = self::orient($img, $info[2] === IMAGETYPE_JPEG ? $data : null);
+        $sw = imagesx($img); $sh = imagesy($img);
+        if ($sw <= $w) return null;
+        $h = max(1, (int) round($sh * $w / $sw));
+        $dst = imagecreatetruecolor($w, $h);
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        imagecopyresampled($dst, $img, 0, 0, 0, 0, $w, $h, $sw, $sh);
+        ob_start();
+        $ok = imagewebp($dst, null, 80);
+        $out = (string) ob_get_clean();
+        return $ok && $out !== '' ? $out : null;
+    }
+
+    private static function orient(\GdImage $img, ?string $jpeg): \GdImage
+    {
+        if ($jpeg === null || !function_exists('exif_read_data')) return $img;
+        $exif = @exif_read_data('data://image/jpeg;base64,' . base64_encode($jpeg));
+        $o = (int) ($exif['Orientation'] ?? 1);
+        if (in_array($o, [2, 4, 5, 7], true)) imageflip($img, IMG_FLIP_HORIZONTAL);
+        $deg = match ($o) { 3, 4 => 180, 6, 7 => -90, 5, 8 => 90, default => 0 };
+        if ($deg) { $r = imagerotate($img, $deg, 0); if ($r) $img = $r; }
+        return $img;
     }
 }

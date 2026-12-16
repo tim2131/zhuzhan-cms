@@ -18,7 +18,7 @@ class Guard
     {
         $id = (string) Str::uuid();
         if (function_exists('header_remove')) header_remove('X-Powered-By');
-        $max = $request->is('api/panel/media/upload') ? 5 * 1024 * 1024 : 1024 * 1024;
+        $max = $request->is('api/panel/media/upload') || $request->is('api/panel/ai/assist') ? 5 * 1024 * 1024 : 1024 * 1024;
         $len = (int) $request->headers->get('content-length', '0');
         if ($len > $max) {
             $response = response()->json((new ApiError(413, '資料量過大', 'TOO_LARGE'))->toArray(), 413);

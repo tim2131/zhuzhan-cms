@@ -79,12 +79,17 @@ export const UPLOAD_TYPES = [
   { group: '文件', mime: 'application/vnd.oasis.opendocument.spreadsheet', ext: ['ods'] },
   { group: '文件', mime: 'application/msword', ext: ['doc', 'xls', 'ppt'] },
   { group: '文字', mime: 'text/plain', ext: ['txt', 'csv', 'vtt'] },
+  { group: '壓縮檔', mime: 'application/vnd.rar', ext: ['rar'] },
+  { group: '壓縮檔', mime: 'application/zip', ext: ['zip'] },
   { group: '音訊', mime: 'audio/mpeg', ext: ['mp3'] },
   { group: '音訊', mime: 'audio/wav', ext: ['wav'] },
   { group: '音訊', mime: 'audio/mp4', ext: ['m4a'] },
+  { group: '音訊', mime: 'audio/aac', ext: ['aac'] },
   { group: '影片', mime: 'video/mp4', ext: ['mp4'] },
   { group: '影片', mime: 'video/webm', ext: ['webm'] },
 ] as const
 /** 示範環境單檔上限（雲端函式的請求大小限制約 4.5 MB） */
 export const UPLOAD_MAX_BYTES = 4 * 1024 * 1024
+/** 前台圖片依螢幕寬度載入的縮小版寬度（WebP）；原圖比這個窄就直接用原圖 */
+export const IMAGE_WIDTHS = [640, 1280, 1920] as const
 export const mediaNameSchema = z.string().trim().min(1, '請輸入檔名').max(160).refine((v) => !/[\\/]/.test(v), '檔名不能包含斜線（下載時斜線代表資料夾）')

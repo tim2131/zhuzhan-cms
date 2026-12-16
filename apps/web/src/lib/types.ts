@@ -23,3 +23,8 @@ export interface ContentDetail extends ListItem {
 export interface Term { id: number; name: string; slug: string; description: string; count: number; locked: number; lockReason: string | null }
 export interface Media { id: number; name: string; mime: string; size: number; width: number | null; height: number | null; alt: string; caption: string; category: { id: number; name: string } | null; uploader: { id: number | null; name: string }; src: string; createdAt: string; group: string }
 export interface Revision { id: number; no: number; title: string; note: string; createdAt: string; author: string }
+/** AI 助手 */
+export interface AiUsage { hour: number; day: number; perHour: number; perDay: number }
+export interface AiCatalog { enabled: boolean; canUse: boolean; configured: boolean; providers: { key: string; label: string; vision: boolean; models: string[] }[]; default: { provider: string; model: string | null } | null; usage: AiUsage; limits: { promptMax: number; attachMax: number; imageMaxBytes: number; textMaxChars: number } }
+export type AiAction = import('@zz/shared').AiAction
+export interface AiReply { reply: string; summary: string[]; actions: AiAction[]; dropped: number; provider: string; model: string; usage: AiUsage }

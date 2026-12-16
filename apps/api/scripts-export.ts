@@ -21,8 +21,9 @@ write('resources/shared/constants.json', {
   componentCategories: S.COMPONENT_CATEGORIES, components: S.COMPONENTS,
   defaultUserSettings: S.DEFAULT_USER_SETTINGS, userSettingLimits: S.USER_SETTING_LIMITS, defaultWebSettings: S.DEFAULT_WEB_SETTINGS,
   defaultTheme: S.DEFAULT_THEME, motionPresets: S.MOTION_PRESETS, langs: S.LANGS,
-  bulkActions: S.BULK_ACTIONS, contentStatus: S.CONTENT_STATUS, uploadTypes: S.UPLOAD_TYPES, uploadMaxBytes: S.UPLOAD_MAX_BYTES,
+  bulkActions: S.BULK_ACTIONS, contentStatus: S.CONTENT_STATUS, uploadTypes: S.UPLOAD_TYPES, uploadMaxBytes: S.UPLOAD_MAX_BYTES, imageWidths: S.IMAGE_WIDTHS,
   builtinLayouts: S.BUILTIN_LAYOUTS, pageStarters: S.PAGE_STARTERS, motionSpeed: S.MOTION_SPEED,
+  ai: { promptVersion: S.AI_PROMPT_VERSION, providers: S.AI_PROVIDERS, limits: S.AI_LIMITS, actionTypes: S.AI_ACTION_TYPES, systemPrompt: S.AI_SYSTEM_PROMPT, examples: S.aiExamples(), layouts: S.aiLayouts(), kindLabel: S.AI_KIND_LABEL },
   fonts: ['Noto Sans TC', 'Noto Serif TC', 'LXGW WenKai TC', 'Taipei Sans TC', 'system-ui'],
   // 新增站台時的起始內容（{{NAME}} 換成站台名稱、987654321 換成導覽列 ID）
   newSite: {

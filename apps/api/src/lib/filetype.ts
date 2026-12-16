@@ -24,8 +24,11 @@ export function sniff(b: Buffer, ext: string): string {
     if (head.includes('application/vnd.oasis.opendocument.spreadsheet')) return 'application/vnd.oasis.opendocument.spreadsheet'
     return 'application/zip'
   }
+  if (ascii(b, 0, 6) === 'Rar!\x1a\x07') return 'application/vnd.rar'
+  // AAC（ADTS）：同步碼 12 個 1、layer 欄位是 00；MP3 的 layer 不是 00
+  if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return 'audio/aac'
   if (ascii(b, 0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return 'audio/mpeg'
-  if (ascii(b, 4, 8) === 'ftyp') return /^M4A/.test(ascii(b, 8, 12)) ? 'audio/mp4' : 'video/mp4'
+  if (ascii(b, 4, 8) === 'ftyp') return ascii(b, 8, 12).startsWith('M4A') ? 'audio/mp4' : 'video/mp4'
   if (startsWith(b, [0x1a, 0x45, 0xdf, 0xa3])) return 'video/webm'
   // 文字檔：合法 UTF-8 且沒有 NUL；看起來像 HTML、SVG、腳本的一律不收
   const sample = b.subarray(0, 8192)

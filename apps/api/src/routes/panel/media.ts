@@ -1,4 +1,5 @@
 // 媒體庫：上傳（依內容判斷格式、檢查副檔名）、列表、編輯、裁切另存、刪除（顯示使用位置）
+import { createHash } from 'node:crypto'
 import express, { Router, type Request } from 'express'
 import { z } from 'zod'
 import { mediaNameSchema, UPLOAD_MAX_BYTES, UPLOAD_TYPES } from '@zz/shared'
@@ -140,7 +141,8 @@ mediaRouter.post('/media/delete', async (req, res) => {
   res.json({ message: `已刪除 ${ok.length} 個檔案${rows.length > ok.length ? `，略過 ${rows.length - ok.length} 個不是你上傳的檔案` : ''}` })
 })
 
-/** 前台讀檔（不在 /panel 底下）：只給同一個沙盒；加 nosniff 與 sandbox CSP，即使內容有問題也不會執行 */
+/** 前台讀檔（不在 /panel 底下）：只給同一個沙盒；加 nosniff 與 sandbox CSP，即使內容有問題也不會執行。
+ *  ?w= 縮小版由正式環境（Laravel＋GD）產生；這個對照用的 Node 版沒有影像函式庫，一律給原圖 */
 export const mediaFileRouter = Router()
 mediaFileRouter.get('/media/:id/file', async (req, res) => {
   const [m] = await q(pool, 'SELECT name, mime, data, created_at FROM media WHERE id = ? AND sandbox_id = ?', [Number(req.params.id), req.sandbox?.id ?? ''])
@@ -149,7 +151,10 @@ mediaFileRouter.get('/media/:id/file', async (req, res) => {
   res.setHeader('Content-Type', m.mime as string)
   res.setHeader('X-Content-Type-Options', 'nosniff')
   res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox")
-  res.setHeader('Cache-Control', 'private, max-age=3600')
+  const etag = `"${createHash('md5').update(m.data as Buffer).digest('hex')}"`
+  res.setHeader('ETag', etag)
+  res.setHeader('Cache-Control', 'private, max-age=3600, must-revalidate')
+  if (req.headers['if-none-match'] === etag) { res.status(304).end(); return }
   res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(m.name as string)}`)
   res.end(m.data as Buffer)
 })

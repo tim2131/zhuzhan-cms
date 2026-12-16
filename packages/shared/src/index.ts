@@ -76,6 +76,7 @@ export const PERMISSIONS = [
   ['setting.style', '全站樣式與進階 CSS', 'Setting', MGR, {}],
   ['setting.cache', '清除本站快取', 'Setting', MGR, {}],
   ['html.custom', '使用「自訂 HTML」元件', 'Page', MGR, {}],
+  ['ai.use', '使用編輯器的 AI 助手', 'Plugins', MGR, {}],
   ['tenant.manage', '多站台管理（新增、停用、刪除站台）', 'Tenant', ['super'], { superOnly: true, mainOnly: true }],
   ['component.manage', '多站台元件管理', 'ComponentHub', ['super'], { superOnly: true, mainOnly: true }],
 ] as const satisfies readonly (readonly [string, string, Module, readonly Role[], PermOpt])[]
@@ -144,7 +145,7 @@ export const DEFAULT_WEB_SETTINGS = {
   favicon: null as number | null, logo: null as number | null, homePageId: null as number | null, lang: 'zh-TW', panelLang: '', backToTop: false,
   siteName: '', description: '', shareImage: null as number | null, googleVerify: '', noindex: false,
   revisions: { post: 20, page: 20 }, cache: { page: 30, post: 30 }, alertEmail: '',
-  ai: { enabled: false },
+  ai: { enabled: false, provider: '', model: '' },
 }
 export type WebSettings = typeof DEFAULT_WEB_SETTINGS
 
@@ -197,7 +198,7 @@ export const siteCodeSchema = z.string({ error: '請輸入站台代號' }).trim(
   .refine((v) => !RESERVED_SUBDOMAINS.includes(v), '這個代號保留給系統使用，請換一個')
 /** 代稱：沒填用標題，空白換成連字號；不可含 / ? # 等網址保留字 */
 export function toSlug(s: string) {
-  return s.trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/[\/?#%\\"'<>]+/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 120)
+  return s.trim().toLowerCase().replace(/[\s_]+/g, '-').replace(/[/?#%\\"'<>]+/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 120)
 }
 export const slugSchema = z.string().trim().max(120).refine((v) => v === '' || toSlug(v) === v.toLowerCase(), '代稱只能使用文字、數字與連字號')
 export const urlSchema = z.string().trim().max(500).regex(/^https?:\/\/[^\s]+$/i, '必須是完整的 http 或 https 網址')
@@ -219,3 +220,4 @@ export * from './blocks'
 export * from './schemas'
 export * from './theme'
 export * from './snippets'
+export * from './ai'

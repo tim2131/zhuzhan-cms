@@ -15,4 +15,11 @@ return [
     'owner_account' => (string) env('OWNER_ACCOUNT', 'owner'),
     'bcrypt_cost' => (int) env('BCRYPT_COST', 10),
     'display_timezone' => env('DISPLAY_TIMEZONE', 'Asia/Taipei'),
+    // AI 助手：各供應商的金鑰與（選填）固定模型清單；正式環境會 config:cache，程式只能從這裡讀，不能直接 env()
+    'ai' => [
+        'keys' => ['AI_GEMINI_KEY' => (string) env('AI_GEMINI_KEY', ''), 'AI_GROQ_KEY' => (string) env('AI_GROQ_KEY', ''), 'AI_OPENROUTER_KEY' => (string) env('AI_OPENROUTER_KEY', '')],
+        'models' => ['AI_GEMINI_MODELS' => (string) env('AI_GEMINI_MODELS', ''), 'AI_GROQ_MODELS' => (string) env('AI_GROQ_MODELS', ''), 'AI_OPENROUTER_MODELS' => (string) env('AI_OPENROUTER_MODELS', '')],
+        'mock' => filter_var(env('AI_MOCK', false), FILTER_VALIDATE_BOOL),
+        'global_per_day' => env('AI_GLOBAL_PER_DAY'),
+    ],
 ];

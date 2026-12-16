@@ -525,3 +525,9 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .t-comp th:not(:first-child), .t-comp td:not(:first-child) { width: 20%; text-align: center; }
 .t-comp td:not(:first-child) .switch { justify-content: center; }
 @media (max-width: 600px) { .row-actions > a[target="_blank"] { display: none; } }
+/* 網站設定：AI 使用紀錄（收合） */
+.ai-recent summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 4px 0; }
+.ai-recent .table { margin-top: 8px; }
+.t-ai td { white-space: nowrap; }
+.t-ai td.mono { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) { .t-ai th:nth-child(3), .t-ai td:nth-child(3) { display: none; } }

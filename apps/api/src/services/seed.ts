@@ -118,7 +118,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   const hash = await getDemoHash()
   const siteIds: Record<string, number> = {}
   for (const s of SITES) {
-    const settings = { web: { ...DEFAULT_WEB_SETTINGS, siteName: s.name, description: s.desc, backToTop: s.main === 1, lang: s.lang ?? 'zh-TW' }, users: DEFAULT_USER_SETTINGS, theme: { ...s.theme, css: cleanCss(s.theme.css) } }
+    const settings = { web: { ...DEFAULT_WEB_SETTINGS, siteName: s.name, description: s.desc, backToTop: s.main === 1, lang: s.lang ?? 'zh-TW', ai: { enabled: true, provider: '', model: '' } }, users: DEFAULT_USER_SETTINGS, theme: { ...s.theme, css: cleanCss(s.theme.css) } }
     const r = await exec(conn, 'INSERT INTO sites (sandbox_id, code, name, description, is_main, lang, owner_email, settings, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [sbx, s.code, s.name, s.desc, s.main, s.lang ?? 'zh-TW', s.owner, JSON.stringify(settings), past(s.main ? 400 : 120)])
     siteIds[s.code] = r.insertId
   }

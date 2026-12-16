@@ -21,6 +21,7 @@ import { contentsRouter } from './routes/panel/contents'
 import { mediaFileRouter, mediaRouter } from './routes/panel/media'
 import { navfeedsRouter } from './routes/panel/navfeeds'
 import { sitesRouter } from './routes/panel/sites'
+import { aiRouter } from './routes/panel/ai'
 import { systemRouter } from './routes/panel/system'
 import { templatesRouter } from './routes/panel/templates'
 import { termsRouter } from './routes/panel/terms'
@@ -82,7 +83,9 @@ export function createApp() {
   app.use(cors({ origin: config.corsOrigins, credentials: true }))
   // 編輯器存檔的內容較大（上限 50 萬字元的 HTML），其餘 API 不需要這麼大
   app.use('/api/panel/media/upload', (_req, _res, next) => next())
-  app.use(express.json({ limit: '1mb' }))
+  // AI 助手的請求可以附圖片（上限 5MB，在路由裡另外解析），其餘 API 1MB
+  const json1mb = express.json({ limit: '1mb' })
+  app.use((req, res, next) => (req.path === '/api/panel/ai/assist' ? next() : json1mb(req, res, next)))
   app.use(cookieParser())
 
   app.get('/api/health', async (_req, res) => {
@@ -106,7 +109,7 @@ export function createApp() {
   // 後台：一律要登入；需要強制改密碼時只能用個人專區（/auth/*）
   const panel = Router()
   panel.use(requireAuth, requirePasswordOk)
-  panel.use(contentsRouter, termsRouter, templatesRouter, mediaRouter, navfeedsRouter, usersRouter, systemRouter, sitesRouter)
+  panel.use(contentsRouter, termsRouter, templatesRouter, mediaRouter, navfeedsRouter, usersRouter, systemRouter, sitesRouter, aiRouter)
   sbx.use('/panel', panel)
   api.use(sbx)
   app.use('/api', api, notFoundHandler)

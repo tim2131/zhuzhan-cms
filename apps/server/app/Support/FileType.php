@@ -26,6 +26,9 @@ final class FileType
             if (str_contains($head, 'application/vnd.oasis.opendocument.spreadsheet')) return 'application/vnd.oasis.opendocument.spreadsheet';
             return 'application/zip';
         }
+        if (str_starts_with($b, "Rar!\x1A\x07")) return 'application/vnd.rar';
+        // AAC（ADTS）：同步碼 12 個 1、layer 欄位是 00；MP3 的 layer 不是 00
+        if (strlen($b) > 1 && ord($b[0]) === 0xFF && (ord($b[1]) & 0xF6) === 0xF0) return 'audio/aac';
         if (self::at($b, 0, 3) === 'ID3' || (strlen($b) > 1 && ord($b[0]) === 0xFF && (ord($b[1]) & 0xE0) === 0xE0)) return 'audio/mpeg';
         if (self::at($b, 4, 4) === 'ftyp') return str_starts_with(self::at($b, 8, 4), 'M4A') ? 'audio/mp4' : 'video/mp4';
         if (str_starts_with($b, "\x1A\x45\xDF\xA3")) return 'video/webm';
