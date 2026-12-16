@@ -28,6 +28,10 @@ async function session(b, role, dv) {
   await fontRoute(ctx)
   const p = await ctx.newPage()
   p.on('pageerror', (e) => console.error('  pageerror', e.message.slice(0, 120)))
+  // AI 助手：作品集畫面不連到真的 AI 服務，回傳固定的示範結果（ai-demo.json，內容與正式站實測的產生結果同類型）
+  const AI_DEMO = fs.readFileSync(path.join(__dirname, 'ai-demo.json'), 'utf8')
+  await p.route('**/api/panel/ai/assist', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.fulfill({ status: 200, contentType: 'application/json', body: AI_DEMO }) })
+  await p.route('**/api/panel/ai/jobs/*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'running', ahead: 0, running: 1, chars: 1820, model: 'gemini-3.5-flash-lite' }) }))
   if (role === 'admin') {
     await p.goto(APP + '/panel/login', { waitUntil: 'domcontentloaded' })
     await p.getByText('陳淑芬・最高管理者').click({ timeout: 30000 })
@@ -55,6 +59,14 @@ async function load(p, st, D) {
     await p.click(st.click)
   } else await p.goto(APP + st.path, { waitUntil: 'domcontentloaded' })
   await settle(p)
+  // 互動步驟（例如在 AI 助手輸入需求並送出）：做完再擷取
+  for (const a of st.act || []) {
+    if (a.fill) await p.fill(a.fill[0], a.fill[1])
+    if (a.press) await p.press(a.press[0], a.press[1])
+    if (a.click) await p.click(a.click)
+    if (a.wait) await p.waitForTimeout(a.wait)
+  }
+  if (st.act) await settle(p)
   await p.addStyleTag({ content: CALM })
   for (const fr of p.frames()) if (fr !== p.mainFrame()) await fr.addStyleTag({ content: CALM }).catch(() => {})
   await p.evaluate(() => window.scrollTo(0, 0))
@@ -387,6 +399,12 @@ function attachFrames(n, frames) {
         })
         // 後台登入：按示範帳號進儀表板
         if (base === 'login') document.querySelectorAll('.demo-acc, form button[type=submit], .login-demo button').forEach((el) => mark(el, 'pDash', 'fwd'))
+        // AI 助手：儀表板 →「用 AI 開始」→ 產生結果；編輯器的 AI 按鈕、範例需求 → 產生結果；收合 → 回編輯器
+        const btn = (sel, to) => document.querySelectorAll(sel).forEach((el) => mark(el, to, 'fwd'))
+        if (base === 'pDash') btn('.quick-ai', 'pAiStart')
+        if (base === 'pAiStart') btn('.ed-ai-start-eg button, .ed-ai-start-go, .ed-ai-eg button', 'pEditorAi')
+        if (base === 'pEditor') btn('.ed-ai-btn, .ed-ai-eg button', 'pEditorAi')
+        if (base === 'pEditorAi') btn('.ed-ai-x, .ed-ai-btn', 'pEditor')
         return out
       }, [id, hk])
       // 回到頂端按鈕：捲動後才會出現；先捲一下把它複製下來，放回內容結尾右下方

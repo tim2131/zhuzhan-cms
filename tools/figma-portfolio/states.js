@@ -45,6 +45,11 @@ module.exports = [
   a('pComponents', '元件管理', '/panel/components'),
   a('pHelp', '操作說明', '/panel/help'),
   a('pProfile', '個人專區', '/panel/profile'),
+  // AI 助手：儀表板「用 AI 建立頁面」→ 空白頁的「用 AI 開始」→ 產生結果（放在最後擷取，建立的頁面不會影響前面的畫面）
+  a('pAiStart', '頁面編輯器・用 AI 開始', null, { from: '/panel', click: '.quick-ai', fixed: true }),
+  a('pEditorAi', '頁面編輯器・AI 產生結果', null, { from: '/panel', click: '.quick-ai', fixed: true, act: [
+    { fill: ['#ed-ai-in', '做一個春季講座的活動頁：主視覺、亮點、時程、常見問題、報名按鈕'] }, { press: ['#ed-ai-in', 'Enter'] }, { wait: 3000 },
+  ] }),
 ]
 // 網址 → 畫面 id
 module.exports.route = function (path) {

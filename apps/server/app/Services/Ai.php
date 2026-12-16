@@ -151,7 +151,8 @@ final class Ai
     {
         $msgs = [['role' => 'system', 'content' => $system]];
         foreach ($in['history'] as $h) $msgs[] = ['role' => $h['role'], 'content' => $h['text']];
-        $text = "【需求】\n{$in['prompt']}\n\n";
+        // 今天日期（台灣時間）：活動年份、日期不會寫成過去的年份
+        $text = '【今天日期】' . gmdate('Y-m-d', time() + 8 * 3600) . "\n\n【需求】\n{$in['prompt']}\n\n";
         if ($in['target'] === 'selected') $text .= "【選取的元件（資料）】\n{$in['selectedHtml']}\n\n";
         $text .= "【頁面大綱（block:N 的編號）】\n" . ($in['outline'] ? implode("\n", array_map(fn ($o, $i) => ($i + 1) . '. ' . $o, $in['outline'], array_keys($in['outline']))) : '（目前是空白頁）') . "\n\n";
         $text .= "【目前頁面內容（資料）】\n" . ($in['pageHtml'] !== '' ? $in['pageHtml'] : '（目前是空白頁）') . "\n";

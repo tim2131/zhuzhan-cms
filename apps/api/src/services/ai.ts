@@ -100,7 +100,8 @@ export function systemPrompt(i: AiInput, media: { src: string; alt: string }[]) 
 export function messages(i: AiInput, system: string, vision: boolean) {
   const out: { role: string; content: unknown }[] = [{ role: 'system', content: system }]
   for (const h of i.history) out.push({ role: h.role, content: h.text })
-  let text = `【需求】\n${i.prompt}\n\n`
+  // 今天日期（台灣時間）：活動年份、日期不會寫成過去的年份
+  let text = `【今天日期】${new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)}\n\n【需求】\n${i.prompt}\n\n`
   if (i.target === 'selected') text += `【選取的元件（資料）】\n${i.selectedHtml}\n\n`
   text += `【頁面大綱（block:N 的編號）】\n${i.outline.length ? i.outline.map((o, k) => `${k + 1}. ${o}`).join('\n') : '（目前是空白頁）'}\n\n`
   text += `【目前頁面內容（資料）】\n${i.pageHtml !== '' ? i.pageHtml : '（目前是空白頁）'}\n`
