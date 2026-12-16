@@ -1160,6 +1160,7 @@
     "include": "gemini-[0-9.]+-(flash|pro)",
     "exclude": "image|embedding|tts|audio|live|native|vision|thinking-exp|computer|robotics|omni",
     "prefer": [
+     "flash-lite",
      "flash"
     ],
     "extra": {

@@ -214,7 +214,8 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
     }
     if (Object.keys(docPatch).length) setDoc(docPatch)
     markDirty()
-    if (first) { ed.select(first); (first as Component).getEl()?.scrollIntoView({ behavior: 'smooth', block: 'center' }) }
+    // 選取第一個改動的元件讓使用者看到位置；原本針對整頁的話維持「整頁」，下一句需求不會只改到這個元件
+    if (first) { ed.select(first); (first as Component).getEl()?.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (t === 'page') setPageMode(true) }
     const risky = replacedPage ? '這次取代了整頁內容' : removed ? `這次刪除了 ${removed} 個元件` : ''
     // 套用本身也會觸發 update：等事件跑完再記下「套用後」的計數
     setTimeout(() => setMsgs((m) => [...m, turn(res, risky ? 'review' : 'applied', snapshot, docBefore, changes.current, media, risky)]), 0)

@@ -7,7 +7,8 @@ import { B, BUILTIN_LAYOUTS, X } from './blocks'
  */
 export const AI_PROVIDERS = [
   { key: 'gemini', label: 'Google Gemini', env: 'AI_GEMINI_KEY', modelsEnv: 'AI_GEMINI_MODELS', base: 'https://generativelanguage.googleapis.com/v1beta/openai', vision: true,
-    include: 'gemini-[0-9.]+-(flash|pro)', exclude: 'image|embedding|tts|audio|live|native|vision|thinking-exp|computer|robotics|omni', prefer: ['flash'],
+    include: 'gemini-[0-9.]+-(flash|pro)', exclude: 'image|embedding|tts|audio|live|native|vision|thinking-exp|computer|robotics|omni', prefer: ['flash-lite', 'flash'],
+    // 免費方案實測：lite 模型十幾秒就完成，其他模型常常忙碌或逾時，所以預設用 lite
     // 新一代模型預設會「想很久」，產生網頁不需要：思考程度調低，回應快很多（模型不支援時會自動拿掉再試）
     extra: { reasoning_effort: 'low' } as Record<string, string> },
   { key: 'groq', label: 'Groq', env: 'AI_GROQ_KEY', modelsEnv: 'AI_GROQ_MODELS', base: 'https://api.groq.com/openai/v1', vision: false,
