@@ -40,6 +40,7 @@
 .zz-text { max-width: 72ch; }
 .zz-text ul, .zz-text ol { padding-left: 1.4em; margin: 0 0 1em; }
 .zz-text li + li { margin-top: .3em; }
+.zz-text * + :is(h2, h3, h4) { margin-top: 1.8em; }
 .zz-link { font-weight: 600; }
 .zz-link-block { display: block; color: inherit !important; text-decoration: none !important; border-radius: 12px; transition: transform .2s, box-shadow .2s; }
 .zz-link-block:hover { transform: translateY(-2px); box-shadow: 0 12px 24px -12px rgba(0,0,0,.25); }

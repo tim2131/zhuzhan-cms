@@ -97,6 +97,33 @@ const FAQ = B.section(B.heading('常見問題', '找不到答案時，歡迎來�
 ]))
 const CONTACT = X.display('CONTACT', '聯絡我們', '有任何問題都歡迎聯繫，我們會在兩個工作天內回覆。') + X.contact([['地址', '港町市港濱路 1 號'], ['電話', '(07) 000-1987'], ['信箱', 'hello@harbor-museum.example'], ['服務時間', '週二至週日 10:00–18:00']], '港町美術館')
 
+/** 頁尾「網站資訊」的三個頁面：大標＋逐條說明 */
+const policy = (kicker: string, title: string, lead: string, items: [string, string][], tail: string) =>
+  X.display(kicker, title, lead) + B.section(B.text(items.map(([t, d]) => `<h3>${t}</h3>${d}`).join(''))) + B.section(B.text(tail), { tone: 'soft' })
+const POLICY_TAIL = '<p>有任何疑問，請寫信到 hello@harbor-museum.example，或在開館時間來電 (07) 000-1987。</p><p>最後更新：2026 年 12 月</p>'
+const PRIVACY = policy('PRIVACY', '隱私權政策', '我們只留下提供服務需要的資料，並說清楚用在哪裡、留多久。', [
+  ['我們蒐集哪些資料', '<ul><li>預約導覽、報名活動時填寫的姓名、電話與信箱</li><li>來信詢問的內容</li><li>瀏覽網站時的一般連線記錄，不含可以辨識個人的資訊</li></ul>'],
+  ['資料用在哪裡', '<p>用來處理預約、回覆詢問、通知活動異動，以及統計參觀人次。我們不會出售或交換您的資料。</p>'],
+  ['保存多久', '<p>預約與報名資料在活動結束後保存六個月，之後刪除；來信保存一年。</p>'],
+  ['Cookie', '<p>網站只使用維持瀏覽功能所需的 Cookie，不放廣告追蹤。</p>'],
+  ['您的權利', '<p>您可以隨時要求查詢、更正或刪除自己的資料，我們會在十個工作天內處理。</p>'],
+], POLICY_TAIL)
+const SECURITY = policy('SECURITY', '資訊安全政策', '保護觀眾資料與館藏數位檔案，是美術館日常工作的一部分。', [
+  ['傳輸與儲存', '<p>全站使用加密連線，密碼以不可還原的方式儲存，備份檔案另行加密保存。</p>'],
+  ['權限管理', '<p>館員依工作需要取得權限，管理者帳號需要兩步驟驗證；離職當天停用帳號。</p>'],
+  ['記錄與檢查', '<p>後台的登入與異動都會留下記錄，每季檢查一次帳號與權限。</p>'],
+  ['發現問題時', '<p>如果您發現網站有安全疑慮，請寫信告訴我們，我們會在三個工作天內回覆處理進度。</p>'],
+], POLICY_TAIL)
+const ACCESSIBILITY = policy('ACCESSIBILITY', '無障礙聲明', '我們希望每個人都能順利查到展覽資訊、安排參觀。', [
+  ['我們做了什麼', '<ul><li>所有功能都可以只用鍵盤操作，並有「跳到主要內容」連結</li><li>圖片附有替代文字，標題依層級編排</li><li>文字與背景的對比符合 WCAG 2.1 AA</li><li>輪播可以暫停；系統設定減少動態時，不播放轉場動畫</li></ul>'],
+  ['還在改善的部分', '<p>部分早期影片只有中文字幕，正在陸續補上文字稿。</p>'],
+  ['到館協助', '<p>輪椅借用、口述影像導覽與手語翻譯，請看<a href="/visit">參觀資訊</a>的無障礙服務。</p>'],
+  ['回報問題', '<p>使用上遇到困難時，請告訴我們網址與您使用的瀏覽器或輔助工具，我們會盡快修正。</p>'],
+], POLICY_TAIL)
+
+/** 元件範例裡的「#」依序換成實際網址 */
+const withLinks = (html: string, hrefs: string[]) => { let i = 0; return html.replace(/href="#"/g, (m) => (hrefs[i] ? `href="${hrefs[i++]}"` : m)) }
+
 /** 展示頁：2027 港町光影藝術節（用後台現成的元件組成，每一塊都能在編輯器裡改） */
 const FESTIVAL = [
   B.hero('/seed/festival.jpg', '2027 港町光影藝術節', '三十個夜晚，八處展點。從日落到午夜，港邊整排倉庫都會亮起來。', B.buttons([B.button('預約導覽', '#book'), B.button('看節目表', '#schedule', 'light')]), { kicker: 'HARBOR LIGHTS 2027', align: 'center' }),
@@ -207,6 +234,9 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   const faq = await P('常見問題', 'faq', FAQ, { days: 80, options: { hideTitle: true } })
   const contact = await P('聯絡我們', 'contact', CONTACT, { days: 200, options: { hideTitle: true } })
   const festival = await P('2027 港町光影藝術節', 'festival', FESTIVAL, { days: 5, featured: 'festival.jpg', options: { hideTitle: true }, seo: { title: '2027 港町光影藝術節｜三十個夜晚，八處展點', description: '港邊整排倉庫都會亮起來：倉庫投影、碼頭聲景與親子光影工作坊，戶外展點免費。' } })
+  await P('隱私權政策', 'privacy', PRIVACY, { days: 210, options: { hideTitle: true }, seo: { description: '港町美術館網站蒐集哪些資料、用在哪裡、保存多久。' } })
+  await P('資訊安全政策', 'security', SECURITY, { days: 210, options: { hideTitle: true }, seo: { description: '港町美術館如何保護觀眾資料與館藏數位檔案。' } })
+  await P('無障礙聲明', 'accessibility', ACCESSIBILITY, { days: 210, options: { hideTitle: true }, seo: { description: '港町美術館網站的無障礙設計與到館協助。' } })
   await P('2027 年度展覽預告（規劃中）', 'season-2027', X.display('2027', '年度展覽預告', '內容規劃中，預計 2 月公開。'), { vis: 'draft', days: 2 })
   await P('館員內部作業說明', 'internal', B.section(B.heading('網站維護內部作業說明', '只供館內同仁參考。', 2)), { vis: 'private', days: 40 })
   await P('舊版活動頁（已下架）', 'old-event', B.section(B.heading('2025 夏日夜間開館', '活動已結束。', 2)), { vis: 'draft', days: 300, deleted: 6 })
@@ -291,29 +321,47 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
         B.hero('/seed/venue-hall.jpg', '今晚，<br>港町表演廳', '音樂、戲劇與舞蹈，每週四到週日都有演出。', B.buttons([B.button('近期節目', '#shows'), B.button('購票說明', '#tickets', 'light')]), { kicker: 'TONIGHT', align: 'center' }),
         `<div id="shows">${B.section(B.postCards({ category: cat, count: 3, title: '近期節目', subtitle: 'ON STAGE', more: '全部節目', moreHref: '/news' }))}</div>`,
         X.stats([['520', '個座位'], ['180+', '場年度演出'], ['7', '天前開賣']]),
-        `<div id="tickets">${X.pricing('票價', [['一般席', 'NT$600', '起', ['二樓座位', '開演前 30 分鐘入場']], ['會員席', 'NT$480', '起', ['優先購票', '會員專屬座位區', '演後座談保留席'], true], ['學生席', 'NT$300', '', ['憑學生證', '每場限量 60 張']]])}</div>`,
+        `<div id="tickets">${withLinks(X.pricing('票價', [['一般席', 'NT$600', '起', ['二樓座位', '開演前 30 分鐘入場']], ['會員席', 'NT$480', '起', ['優先購票', '會員專屬座位區', '演後座談保留席'], true], ['學生席', 'NT$300', '', ['憑學生證', '每場限量 60 張']]]), ['/t/hall/tickets', '/t/hall/member', '/t/hall/tickets'])}</div>`,
         X.steps('購票三步驟', [['STEP 1', '選場次', '在節目頁選擇日期與場次。'], ['STEP 2', '選座位', '線上選位，保留 10 分鐘。'], ['STEP 3', '取票', '電子票券寄到信箱，入場出示即可。']]),
-        X.cta('想第一個知道新節目？', '加入會員，開賣前 3 天優先購票。', '加入會員'),
+        X.cta('想第一個知道新節目？', '加入會員，開賣前 3 天優先購票。', '加入會員', '/t/hall/member'),
       ].join(''),
+      pages: [
+        ['購票說明', 'tickets', X.display('TICKETS', '購票說明', '演出前 7 天開賣，線上與現場都可以買。') + X.steps('購票三步驟', [['STEP 1', '選場次', '在節目頁選擇日期與場次。'], ['STEP 2', '選座位', '線上選位，保留 10 分鐘。'], ['STEP 3', '取票', '電子票券寄到信箱，入場出示即可。']])
+          + B.section(B.heading('退換票', '', 2) + B.accordion([['可以退票嗎？', '演出前 10 天可以全額退票，前 3 天退八成，之後不受理退票。'], ['可以換場次嗎？', '同一檔節目可以換一次場次，請在演出前 5 天辦理。'], ['演出取消怎麼辦？', '我們會主動通知並全額退費，不收手續費。']]), { tone: 'soft' })
+          + X.contact([['售票處', '港町表演廳一樓大廳'], ['時間', '週四至週日 13:00–20:00'], ['電話', '(07) 000-1520']], '港町表演廳')],
+        ['加入會員', 'member', X.display('MEMBERSHIP', '加入會員', '一年 NT$800，開賣前 3 天優先購票，每張票八折。') + B.section(B.cols([
+          `<div class="zz-card">${B.heading('優先購票', '每檔節目比一般觀眾早 3 天開放選位。', 3)}</div>`,
+          `<div class="zz-card">${B.heading('專屬座位', '保留中央前段座位，票價以會員席計算。', 3)}</div>`,
+          `<div class="zz-card">${B.heading('演後座談', '不用另外報名，座談保留會員席次。', 3)}</div>`,
+        ])) + X.steps('怎麼加入', [['STEP 1', '到售票處', '填寫會員資料，出示有效證件。'], ['STEP 2', '繳交年費', '可以使用現金或行動支付。'], ['STEP 3', '領取會員卡', '當天就能使用，效期一年。']])],
+      ] as [string, string, string][],
     },
     shop: {
       admin: uid[`${siteIds.shop}:shop-info`], brand: '港町選物', sub: 'goods',
       posts: [['latest-news', '「海與光」特展聯名商品上架', '與參展藝術家合作的明信片、帆布袋與限量版畫。', 3], ['goods', '一只杯子的旅程：港町陶杯', '和在地窯場合作，每一只都有不同的釉色。', 7], ['goods', '咖啡講座：從生豆到一杯手沖', '週六下午在咖啡區，限額 16 位。', 12], ['goods', '手染帆布的藍，從哪裡來', '帆布袋上的藍，是港町染坊用植物染料一批一批染出來的。', 15]] as [string, string, string, number][],
       home: (cat: string) => [
         X.heroSplit('/seed/news-2.jpg', '朱紅與深藍兩塊色塊', 'MUSEUM SHOP & CAFÉ', '把美術館，<br>帶回家', '展覽聯名商品、在地職人選物，和一杯慢慢喝的咖啡。', B.buttons([B.button('看看選物', '#goods'), B.button('咖啡', '#cafe', 'outline')])),
-        `<div id="goods">${X.products('本月選物', [['/seed/news-1.jpg', '「海與光」明信片組', 'NT$180', '六張一組，特展主視覺。'], ['/seed/news-4.jpg', '弧線帆布袋', 'NT$480', '厚磅帆布，可以裝下 A4 畫冊。'], ['/seed/news-7.jpg', '墨點筆記本', 'NT$260', '手工裝幀，無印格紙。'], ['/seed/news-5.jpg', '剪紙拼圖', 'NT$350', '親子工作坊同款。']])}</div>`,
+        `<div id="goods">${withLinks(X.products('本月選物', [['/seed/news-1.jpg', '「海與光」明信片組', 'NT$180', '六張一組，特展主視覺。'], ['/seed/news-4.jpg', '弧線帆布袋', 'NT$480', '厚磅帆布，可以裝下 A4 畫冊。'], ['/seed/news-7.jpg', '墨點筆記本', 'NT$260', '手工裝幀，無印格紙。'], ['/seed/news-5.jpg', '剪紙拼圖', 'NT$350', '親子工作坊同款。']]), ['/t/shop/postcards', '/t/shop/tote', '/t/shop/notebook', '/t/shop/puzzle'])}</div>`,
         `<div id="cafe">${B.section(B.mediaText('/seed/venue-warehouse.jpg', '紅磚倉庫插畫，黑色鋸齒屋頂', '倉庫裡的咖啡', '用港町烘豆所的豆子，每天現烤司康。看完展覽，坐下來喝一杯。', { reverse: true }), { tone: 'soft' })}</div>`,
         X.quotes([['帆布袋真的很耐用，裝畫冊剛好。', '王小姐', '常客'], ['看完展覽一定會來喝一杯手沖。', '李先生', '美術館會員']]),
         B.section(B.postCards({ category: cat, count: 3, title: '選物故事', subtitle: 'STORIES', moreHref: '/news' })),
         X.contact([['地點', '港町美術館一樓（不用買票也能進來）'], ['營業時間', '週二至週日 10:00–18:00'], ['電話', '(07) 000-2026']], '港町美術館'),
       ].join(''),
+      pages: ([
+        ['「海與光」明信片組', 'postcards', '/seed/news-1.jpg', '藍色長方形、朱紅半圓與黃色圓形組成的幾何構圖', 'NT$180', '六張一組，收錄特展的六件主要作品。背面印有作品名稱與年代，適合寄給朋友，也適合裱框。', [['尺寸', '10 × 15 公分'], ['材質', '300 磅美術紙'], ['內容', '六款各一張，附信封']]],
+        ['弧線帆布袋', 'tote', '/seed/news-4.jpg', '五層彩色半圓弧由大到小疊在一起', 'NT$480', '厚磅帆布，袋口有磁釦，內側有一個可以放手機的口袋。A4 畫冊與筆電都裝得下。', [['尺寸', '寬 38 × 高 42 公分'], ['材質', '16 盎司純棉帆布'], ['清潔', '冷水手洗，陰乾']]],
+        ['墨點筆記本', 'notebook', '/seed/news-7.jpg', '米白紙上用墨點排成的圓圈', 'NT$260', '手工線裝，可以完全攤平。內頁是無印格紙，鋼筆書寫不容易透墨。', [['尺寸', '14.8 × 21 公分'], ['頁數', '128 頁'], ['裝幀', '線裝，附書籤繩']]],
+        ['剪紙拼圖', 'puzzle', '/seed/news-5.jpg', '粉色底上五個不規則的剪紙色塊', 'NT$350', '和親子工作坊同款，把圓形、弧線與方塊拼成自己的港口。沒有標準答案。', [['片數', '48 片'], ['材質', '厚紙板，附收納布袋'], ['適合年齡', '4 歲以上']]],
+      ] as [string, string, string, string, string, string, [string, string][]][]).map(([name, slug, src, alt, price, text, spec]) => [name, slug,
+        X.heroSplit(src, alt, price, name, text, B.buttons([B.button('回到選物', '/t/shop/'), B.button('看選物故事', '/t/shop/news', 'outline')]))
+        + X.contact([...spec, ['購買方式', '館內選物店現場購買，或來電預留三天'], ['電話', '(07) 000-2026']], '港町美術館').replace('聯絡資訊', '商品資訊')] as [string, string, string]),
     },
   }
   const ARCHIVE = {
     admin: uid[`${siteIds.archive}:archive-info`], brand: '港町數位典藏', sub: 'release',
     posts: [['release', '新功能：用顏色找作品', '選一個顏色，就能找出主色相近的館藏。', 4], ['release', '開放 IIIF 影像服務', '研究者可以用 IIIF 標準把館藏影像放進自己的研究工具。', 11], ['latest-news', '寒假期間客服時間調整', '線上客服 1/20–2/10 改為上午 10 點到下午 4 點。', 16]] as [string, string, string, number][],
     home: () => [
-      X.heroSplit('/seed/news-3.jpg', '黑底上排列的米白圓點', 'HARBOR ARCHIVE', '4,200 件館藏，<br>一個搜尋框就找得到', '高解析影像、完整的作品資料與開放授權，給研究、教學與創作使用。', B.buttons([B.button('開始搜尋', '#'), B.button('看方案', '#plans', 'outline')])),
+      X.heroSplit('/seed/news-3.jpg', '黑底上排列的米白圓點', 'HARBOR ARCHIVE', '4,200 件館藏，<br>一個搜尋框就找得到', '高解析影像、完整的作品資料與開放授權，給研究、教學與創作使用。', B.buttons([B.button('開始搜尋', '/t/archive/search'), B.button('看方案', '#plans', 'outline')])),
       X.logos('已經在使用的單位', ['港町大學', '海岸研究室', '燈塔出版', '藍色工作室', '長堤基金會']),
       B.section(B.heading('為研究而設計', '從找資料到引用，一路都幫你想好了。', 2, 'center') + B.cols([
         `<div class="zz-card">${B.heading('放大到筆觸', '每件作品都有 4K 以上的高解析影像，可以放大看每一道筆觸與紙張纖維。', 3)}</div>`,
@@ -321,11 +369,15 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
         `<div class="zz-card">${B.heading('API 串接', '用 REST 與 IIIF 標準，把館藏接進自己的系統。', 3)}</div>`,
       ]), { tone: 'soft' }),
       X.stats([['4,200', '件館藏'], ['1.2TB', '高解析影像'], ['38', '個合作單位'], ['99.9%', '服務可用率']]),
-      `<div id="plans">${X.pricing('使用方案', [['個人', '免費', '', ['瀏覽與搜尋全部館藏', '下載網頁尺寸影像', '收藏清單']], ['學術', 'NT$0', '申請制', ['原始解析度下載', 'API 每日 10,000 次', '引用格式匯出'], true], ['機構', '洽詢', '', ['大量授權', '專屬 API 額度', '技術支援']]])}</div>`,
+      `<div id="plans">${withLinks(X.pricing('使用方案', [['個人', '免費', '', ['瀏覽與搜尋全部館藏', '下載網頁尺寸影像', '收藏清單']], ['學術', 'NT$0', '申請制', ['原始解析度下載', 'API 每日 10,000 次', '引用格式匯出'], true], ['機構', '洽詢', '', ['大量授權', '專屬 API 額度', '技術支援']]]), ['/t/archive/search', '/t/archive/apply', '/t/archive/apply'])}</div>`,
       X.quotes([['以前要調閱一件作品要等兩週，現在幾秒鐘就找到了。', '陳博士', '港町大學藝術史研究所'], ['API 文件寫得很清楚，一個下午就串好了。', '林工程師', '燈塔出版']]),
       B.section(B.heading('常見問題', '', 2) + B.accordion([['影像可以商業使用嗎？', '依每件作品的授權標示；CC BY 可以，其他請先申請。'], ['學術方案怎麼申請？', '用學校或研究單位的信箱註冊，上傳在職或在學證明即可。'], ['資料多久更新一次？', '每月新增一批數位化館藏，更新紀錄會公告在網站上。']])),
-      X.cta('現在就開始找', '不用註冊也能瀏覽全部館藏。', '開始搜尋'),
+      X.cta('現在就開始找', '不用註冊也能瀏覽全部館藏。', '開始搜尋', '/t/archive/search'),
     ].join(''),
+    pages: [
+      ['申請學術與機構方案', 'apply', X.display('APPLY', '申請學術與機構方案', '學術方案免費，審核約三個工作天；機構方案依使用量報價。') + X.steps('申請流程', [['STEP 1', '準備文件', '學術方案附在職或在學證明，機構方案附單位名稱與用途說明。'], ['STEP 2', '寄出申請', '把文件寄到 archive@harbor-museum.example。'], ['STEP 3', '開通', '審核通過後，會收到開通通知與 API 說明文件。']])
+        + X.contact([['信箱', 'archive@harbor-museum.example'], ['客服時間', '週一至週五 9:00–18:00'], ['電話', '(07) 000-4200']], '港町美術館')],
+    ] as [string, string, string][],
   }
   for (const code of ['hall', 'shop', 'archive'] as const) {
     const sid = siteIds[code]; const cfg = code === 'archive' ? ARCHIVE : SUB[code]
@@ -338,6 +390,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
       await exec(conn, `INSERT INTO contents (sandbox_id, site_id, kind, title, visibility, author_id, body, excerpt, category_id, featured_media_id, published_at, created_at) VALUES (?, ?, 'post', ?, 'publish', ?, ?, ?, ?, ?, ?, ?)`, [sbx, sid, t, cfg.admin, body(B.section(B.text(`<p>${e}</p>`))), e, c === 'latest-news' ? cat : sub, m.insertId, past(ago, 10 + i), past(ago)])
     }
     const h = await exec(conn, `INSERT INTO contents (sandbox_id, site_id, kind, title, slug, visibility, author_id, body, published_at) VALUES (?, ?, 'page', '首頁', 'home', 'publish', ?, ?, ?)`, [sbx, sid, cfg.admin, body(cfg.home(cfg.sub as never)), past(90)])
+    for (const [title, slug, html] of cfg.pages) await exec(conn, `INSERT INTO contents (sandbox_id, site_id, kind, title, slug, visibility, author_id, body, options, published_at) VALUES (?, ?, 'page', ?, ?, 'publish', ?, ?, ?, ?)`, [sbx, sid, title, slug, cfg.admin, body(html), JSON.stringify({ hideTitle: true }), past(60)])
     await exec(conn, 'INSERT INTO nav_items (navbar_id, sort, title, type, ref_id, url) VALUES ?', [[[nav.insertId, 1, '首頁', 'page', h.insertId, null], [nav.insertId, 2, code === 'hall' ? '節目' : code === 'shop' ? '選物故事' : '更新紀錄', 'category', sub, null], [nav.insertId, 3, '最新消息', 'url', null, `/t/${code}/news`], [nav.insertId, 4, '回美術館', 'url', null, '/']]])
     await T(sid, 'header', '頁首', B.navbar(nav.insertId, { theme: code === 'hall' ? 'dark' : 'light', search: false }), { author: cfg.admin })
     await T(sid, 'footer', '頁尾', `<footer class="zz-footer"><div class="zz-container"><p>${cfg.brand}・港町美術館館舍（作品集示範，內容皆為虛構）</p></div></footer>`, { author: cfg.admin })
