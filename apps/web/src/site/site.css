@@ -160,6 +160,8 @@
   .zz-menu li.is-open > .zz-sub { display: block; }
   .zz-nav-search { margin-top: 16px; }
   .zz-nav-close { position: absolute; top: 16px; right: 16px; }
+  .zz-nav-close span { background: transparent; }
+  .zz-nav-close span::before { top: 0; transform: rotate(45deg); } .zz-nav-close span::after { top: 0; transform: rotate(-45deg); }
 }
 @media (min-width: 1101px) { .zz-nav-close { display: none; } .zz-nav-panel { display: flex; align-items: center; gap: 12px; margin-left: auto; } }
 
