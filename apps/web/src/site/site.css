@@ -136,7 +136,8 @@
 .zz-menu > li > a, .zz-menu > li > span, .zz-menu > li > button { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; padding: 10px 12px; border-radius: 8px; color: var(--zz-text); font-weight: 500; text-decoration: none !important; background: none; border: 0; font: inherit; cursor: pointer; }
 .zz-menu > li > a:hover, .zz-menu > li:hover > button, .zz-menu > li:focus-within > button { background: var(--zz-surface); color: var(--zz-primary); }
 .zz-sub { position: absolute; top: 100%; left: 0; min-width: 200px; padding: 6px; margin: 0; list-style: none; background: var(--zz-bg); border: 1px solid var(--zz-border); border-radius: 12px; box-shadow: 0 16px 32px -12px rgba(0,0,0,.18); opacity: 0; visibility: hidden; transform: translateY(6px); transition: all .2s; z-index: 10; }
-.zz-sub .zz-sub { top: -6px; left: 100%; }
+/* 第三層直接列在分組名稱下面，手機也看得到（原本要滑到分組上才會往右展開） */
+.zz-sub .zz-sub { position: static; opacity: 1; visibility: inherit; transform: none; min-width: 0; padding: 0 0 0 12px; background: none; border: 0; box-shadow: none; }
 .zz-menu li:hover > .zz-sub, .zz-menu li:focus-within > .zz-sub { opacity: 1; visibility: visible; transform: none; }
 .zz-sub a, .zz-sub span { display: block; padding: 9px 12px; border-radius: 8px; color: var(--zz-text) !important; text-decoration: none !important; }
 .zz-sub a:hover { background: var(--zz-surface); color: var(--zz-primary) !important; }
@@ -157,8 +158,8 @@
   .zz-nav.is-open::after { content: ''; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 59; }
   .zz-menu { flex-direction: column; align-items: stretch; margin: 0; }
   .zz-menu > li > a, .zz-menu > li > span, .zz-menu > li > button { width: 100%; justify-content: space-between; padding: 12px; color: var(--zz-text) !important; }
-  .zz-sub, .zz-sub .zz-sub { position: static; opacity: 1; visibility: visible; transform: none; box-shadow: none; border: 0; padding: 0 0 0 12px; display: none; }
-  .zz-menu li.is-open > .zz-sub { display: block; }
+  .zz-sub { position: static; opacity: 1; visibility: visible; transform: none; box-shadow: none; border: 0; padding: 0 0 0 12px; display: none; }
+  .zz-menu li.is-open > .zz-sub, .zz-sub .zz-sub { display: block; }
   .zz-nav-search { margin-top: 16px; }
   .zz-nav-close { position: absolute; top: 16px; right: 16px; }
   .zz-nav-close span { background: transparent; }
