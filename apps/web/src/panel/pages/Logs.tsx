@@ -31,9 +31,11 @@ export default function Logs() {
           <Seg label="類型" value={type} onChange={setType} options={[{ value: 'web', label: '人員操作' }, { value: 'system', label: '系統排程' }]} />
           <div className="search"><Search /><label className="sr-only" htmlFor="lg-q">搜尋</label><input id="lg-q" className="input input-sm" placeholder="搜尋操作者、對象或動作" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <label className="sr-only" htmlFor="lg-a">動作類型</label><select id="lg-a" className="select input-sm" style={{ width: 'auto' }} value={action} onChange={(e) => setAction(e.target.value)}><option value="">所有動作</option>{Object.entries(data?.actions ?? {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <label className="sr-only" htmlFor="lg-f">開始日期</label><input id="lg-f" type="date" className="input input-sm" style={{ width: 'auto' }} value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-          <span className="muted">～</span>
-          <label className="sr-only" htmlFor="lg-t">結束日期</label><input id="lg-t" type="date" className="input input-sm" style={{ width: 'auto' }} value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          <div className="date-range">
+            <label className="sr-only" htmlFor="lg-f">開始日期</label><input id="lg-f" type="date" className="input input-sm" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+            <span className="muted">～</span>
+            <label className="sr-only" htmlFor="lg-t">結束日期</label><input id="lg-t" type="date" className="input input-sm" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          </div>
         </div>
         <div className="table-wrap"><table className="table t-logs">
           <thead><tr><th>時間</th><th>操作者</th><th>動作</th><th>對象</th><th>IP</th></tr></thead>
