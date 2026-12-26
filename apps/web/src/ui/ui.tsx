@@ -175,7 +175,7 @@ export function FormErrors({ errors }: { errors: Record<string, string> }) {
 }
 
 /** 下拉選單：點外面或 Esc 關閉 */
-export function Menu({ trigger, children, align = 'right' }: { trigger: (p: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu'; id: string }) => ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right' }) {
+export function Menu({ trigger, children, align = 'right', inset = 0 }: { trigger: (p: { onClick: () => void; 'aria-expanded': boolean; 'aria-haspopup': 'menu'; id: string }) => ReactNode; children: (close: () => void) => ReactNode; align?: 'left' | 'right'; /** 觸發按鈕有外距時，讓選單對齊按鈕邊緣 */ inset?: number }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
@@ -189,7 +189,7 @@ export function Menu({ trigger, children, align = 'right' }: { trigger: (p: { on
   return (
     <div ref={ref} style={{ position: 'relative', display: 'inline-flex' }}>
       {trigger({ onClick: () => setOpen((o) => !o), 'aria-expanded': open, 'aria-haspopup': 'menu', id })}
-      {open && <div className="menu" role="menu" aria-labelledby={id} style={{ top: 'calc(100% + 6px)', [align]: 0 }}>{children(() => setOpen(false))}</div>}
+      {open && <div className="menu" role="menu" aria-labelledby={id} style={{ top: 'calc(100% + 6px)', [align]: inset }}>{children(() => setOpen(false))}</div>}
     </div>
   )
 }
