@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { wakeUp } from './lib/api'
+import './styles/palette.css'
 import './styles/tokens.css'
 import './styles/panel.css'
 import App from './App'
