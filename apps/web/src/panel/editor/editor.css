@@ -124,9 +124,9 @@
 @media (max-width: 1100px) { .ed-body { grid-template-columns: 236px minmax(0, 1fr) 272px; } .ed-title { width: 16ch; } }
 @media (max-width: 860px) {
   .ed-body { grid-template-columns: minmax(0, 1fr); }
-  .ed-side { position: absolute; top: 52px; bottom: 0; width: min(320px, 88vw); z-index: 20; box-shadow: 0 0 40px var(--c-black-a50); transition: transform .3s var(--ease); }
+  .ed-side { position: absolute; top: 52px; bottom: 0; width: min(320px, 88vw); z-index: 20; box-shadow: 0 0 40px var(--c-black-a50); visibility: hidden; transition: transform .3s var(--ease), visibility 0s linear .3s; }
   .ed-side.left { left: 0; transform: translateX(-100%); } .ed-side.right { right: 0; transform: translateX(100%); }
-  .ed.show-left .ed-side.left, .ed.show-right .ed-side.right { transform: none; }
+  .ed.show-left .ed-side.left, .ed.show-right .ed-side.right { transform: none; visibility: visible; transition: transform .3s var(--ease), visibility 0s; }
   .ed-top .hide-sm { display: none !important; }
   .ed-mobile-note { display: block; }
 }
