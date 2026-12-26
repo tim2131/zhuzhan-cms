@@ -263,8 +263,8 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .mobile-only { display: none; }
 @media (max-width: 960px) {
   .shell, .shell.is-mini { grid-template-columns: minmax(0, 1fr); }
-  .side { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-100%); transition: transform var(--dur-page) var(--ease); box-shadow: var(--shadow-pop); }
-  .shell.is-drawer .side { transform: none; }
+  .side { position: fixed; left: 0; top: 0; bottom: 0; width: min(300px, 86vw); transform: translateX(-100%); visibility: hidden; transition: transform var(--dur-page) var(--ease), visibility 0s linear var(--dur-page); box-shadow: var(--shadow-pop); }
+  .shell.is-drawer .side { transform: none; visibility: visible; transition: transform var(--dur-page) var(--ease), visibility 0s; }
   .shell.is-mini .side-brand b, .shell.is-mini .side-brand small, .shell.is-mini .site-switch .meta, .shell.is-mini .nav-group-t, .shell.is-mini .nav-item span { display: revert; }
   .shell.is-mini .side-brand { justify-content: flex-start; padding: 0 16px; }
   .shell.is-mini .side-brand .logo, .shell.is-mini .side-brand-t { display: revert; }
