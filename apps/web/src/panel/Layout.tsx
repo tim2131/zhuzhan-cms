@@ -124,7 +124,7 @@ export default function PanelLayout() {
             </button>
           </div>
           {me.sites.length > 1 ? (
-            <Menu align="left" trigger={(p) => (
+            <Menu align="left" inset={mini ? 10 : 12} trigger={(p) => (
               <button type="button" className="site-switch" {...p} title={`目前站台：${me.site.name}`}>
                 <SiteMark code={me.site.code} />
                 <span className="meta" style={{ flex: 1, minWidth: 0 }}><span className="t truncate" style={{ display: 'block' }}>{me.site.name}</span><span className="s">{me.site.isMain ? '主站台' : '子站台'}・切換站台</span></span>
