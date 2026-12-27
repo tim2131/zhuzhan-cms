@@ -374,3 +374,11 @@
 @media (max-width: 999px) { .zz-products { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
 .zz-cards-head { flex-wrap: wrap; row-gap: 8px; }
 .zz-cards-head > div:first-child, .zz-cards-head h2 { flex: 0 1 auto; min-width: 0; }
+
+/* 手機：文章大標縮到一行放得下 11 個字左右，只在標點和空白處換行，不會撐破畫面也不會把詞拆成兩半 */
+@media (max-width: 640px) { .zz-article h1 { font-size: min(var(--zz-h1), max(26px, 8.2vw)); word-break: keep-all; overflow-wrap: anywhere; } }
+/* 很窄的手機：長站名可以換行，選單按鈕留在畫面裡；地圖改固定高度，不會比螢幕寬 */
+@media (max-width: 380px) {
+  .zz-brand { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.25; }
+  .zz-map { aspect-ratio: auto; height: 240px; }
+}
