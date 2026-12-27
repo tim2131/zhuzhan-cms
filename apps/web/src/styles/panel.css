@@ -530,6 +530,7 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .feed-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .feed-item.has-img { grid-template-columns: 220px minmax(0, 1fr); }
 @media (max-width: 600px) { .feed-item.has-img { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 961px) and (max-width: 1140px) { .feed-item.has-img { grid-template-columns: 150px minmax(0, 1fr); } }
 /* 全站樣式的風格預設：五組在寬的時候排一列 */
 .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
 .card:has(> .preset-grid) { container-type: inline-size; }
@@ -554,3 +555,19 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 .t-ai td { white-space: nowrap; }
 .t-ai td.mono { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 600px) { .t-ai th:nth-child(3), .t-ai td:nth-child(3) { display: none; } }
+
+/* 很窄的手機（380 以下）：縮小欄距，標題欄保留能讀的寬度 */
+@media (max-width: 380px) {
+  .table :is(th, td) { padding-inline: 8px; }
+  .table td.title-td, .t-tpl td:nth-child(2) { min-width: 132px !important; }
+  .date-range { flex-wrap: wrap; }
+  .date-range .input { flex: 1 1 110px; min-width: 0; }
+  .t-comp :is(th, td) { padding-inline: 4px; }
+  .t-comp th { font-size: 11px; }
+}
+/* 小筆電：站台名稱不要擠成三行 */
+@media (min-width: 961px) and (max-width: 1200px) {
+  .t-sites .title-cell { min-width: 150px; }
+}
+/* 小筆電寬度：表格裡的分類、人名不拆成兩行 */
+@media (min-width: 961px) and (max-width: 1200px) { .table td.muted, .t-logs td:nth-child(2) { white-space: nowrap; } }
