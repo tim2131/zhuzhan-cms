@@ -62,7 +62,7 @@ return [
             // 一律以 UTC 存時間；雲端資料庫（TiDB）要求加密連線並驗證憑證
             'timezone' => '+00:00',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: null,
                 Mysql::ATTR_SSL_VERIFY_SERVER_CERT => env('MYSQL_ATTR_SSL_CA') ? true : null,
                 // 一次只能執行一句 SQL，降低注入風險
                 Mysql::ATTR_MULTI_STATEMENTS => false,
@@ -85,7 +85,7 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: null,
             ]) : [],
         ],
 
