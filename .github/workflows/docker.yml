@@ -1,0 +1,80 @@
+# Docker 自動測試：每次推上 GitHub 都從頭建一次，確認照 README 一行指令真的能用
+name: docker
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prod:
+    name: 正式版（docker compose up --build）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: 建置並啟動
+        run: docker compose up --build -d
+      - name: 等 API 啟動
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4210/api/health > /dev/null && echo "已啟動（第 $i 次檢查）" && exit 0
+            sleep 5
+          done
+          echo "沒有啟動" && exit 1
+      - name: 檢查網站與後台
+        run: |
+          set -e
+          curl -sf http://localhost:4210/ | grep -q 'id="root"' && echo "✓ 前台"
+          curl -sf http://localhost:4210/admin | grep -q 'id="root"' && echo "✓ 後台網址重新整理不會 404"
+          curl -sf http://localhost:4210/api/health && echo " ✓ API"
+      - name: 失敗時顯示紀錄
+        if: failure()
+        run: docker compose logs --tail=200
+      - name: 關閉
+        if: always()
+        run: docker compose down -v
+
+  dev:
+    name: 開發環境（Vite＋Laravel＋MySQL）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: 啟動開發環境
+        run: docker compose -f docker-compose.dev.yml up --build -d
+      - name: 等 API 與 Vite 啟動
+        run: |
+          for i in $(seq 1 90); do
+            a=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:4200/api/health) || a=000
+            w=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5174/) || w=000
+            [ "$a" = "200" ] && [ "$w" = "200" ] && echo "已啟動（第 $i 次檢查）" && exit 0
+            sleep 5
+          done
+          echo "沒有啟動（API $a、Vite $w）" && exit 1
+      - name: 檢查 Vite 轉送 API
+        run: |
+          set -e
+          curl -sf http://localhost:5174/ | grep -q '/src/main' && echo "✓ Vite 開發伺服器"
+          curl -sf http://localhost:5174/api/health && echo " ✓ /api 轉到 Laravel"
+      - name: 改 PHP 檔案，下一個請求就是新的
+        run: |
+          set -e
+          sudo sh -c 'echo "<?php echo \"dev-reload-1\";" > apps/server/public/zz-reload.php'
+          curl -sf http://localhost:4200/zz-reload.php | grep -q dev-reload-1
+          sudo sh -c 'echo "<?php echo \"dev-reload-2\";" > apps/server/public/zz-reload.php'
+          sleep 4
+          curl -sf http://localhost:4200/zz-reload.php | grep -q dev-reload-2 && echo "✓ 存檔就更新"
+          sudo rm -f apps/server/public/zz-reload.php
+      - name: 單元測試
+        run: docker compose -f docker-compose.dev.yml run --rm test
+      - name: 失敗時顯示紀錄
+        if: failure()
+        run: docker compose -f docker-compose.dev.yml logs --tail=200
+      - name: 關閉
+        if: always()
+        run: docker compose -f docker-compose.dev.yml --profile test down -v
