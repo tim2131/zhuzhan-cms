@@ -73,8 +73,15 @@ cd apps/api && npx tsx --env-file=../../.env scripts-export.ts
 ## Docker
 
 ```bash
-docker compose up --build        # 正式版映像本機試跑：http://localhost:4210（前台、後台、API 同一個容器）
+# 開發環境：改程式存檔就更新，不用在電腦上裝 PHP、Composer、Node.js、MySQL
+docker compose -f docker-compose.dev.yml up --build      # 網站與後台 http://localhost:5174，API http://localhost:4200
+docker compose -f docker-compose.dev.yml run --rm test   # 單元測試
+
+# 正式版映像本機試跑
+docker compose up --build                                # http://localhost:4210（前台、後台、API 同一個容器）
 ```
+
+每次推上 GitHub，`.github/workflows/docker.yml` 會用 Docker 把兩種環境從頭建一次並檢查。
 
 ## 部署（全部免費方案）
 
