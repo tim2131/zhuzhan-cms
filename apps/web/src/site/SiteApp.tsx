@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { fontHref, themeVars, type ThemeSettings } from '@zz/shared'
 import { useSession } from '../lib/session'
+import { load, prime } from '../lib/prime'
 import { getJson, hydrate, initMotion } from './widgets'
 import { dateFmt, dict } from './i18n'
 import './site.css'
@@ -44,7 +45,7 @@ function useSite(code: string) {
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
-    if (!siteCache.has(code)) siteCache.set(code, wfetch(`/api/pub/${code}/site`, { credentials: 'include' }).then(async (r) => (r.ok ? r.json() : { error: r.status === 503 ? '這個網站暫停服務中' : '找不到這個網站' })).catch(() => ({ error: '網路連線中斷，請稍後再試' })))
+    if (!siteCache.has(code)) siteCache.set(code, load(`/api/pub/${code}/site`).then(async (r) => (r.ok ? r.json() : { error: r.status === 503 ? '這個網站暫停服務中' : '找不到這個網站' })).catch(() => ({ error: '網路連線中斷，請稍後再試' })))
     void siteCache.get(code)!.then((d) => { if (!alive) return; if ('error' in d) { setErr(d.error); siteCache.delete(code) } else setSite(d) })
     return () => { alive = false }
   }, [code])
@@ -112,7 +113,7 @@ function useContent(url: string) {
   const [status, setStatus] = useState<'loading' | 'ok' | 'missing'>('loading')
   useEffect(() => {
     setStatus('loading')
-    wfetch(url, { credentials: 'include' }).then(async (r) => { if (r.ok) { setData(await r.json()); setStatus('ok') } else setStatus('missing') }).catch(() => setStatus('missing'))
+    load(url).then(async (r) => { if (r.ok) { setData(await r.json()); setStatus('ok') } else setStatus('missing') }).catch(() => setStatus('missing'))
   }, [url])
   return { data, setData, status }
 }
@@ -241,12 +242,14 @@ function NotFound({ site }: { site: SiteInfo }) {
   return <div className="zz-container zz-section" style={{ textAlign: 'center', minHeight: '50vh' }}><h1>{t.notFound}</h1><p style={{ color: 'var(--zz-muted)' }}>{t.notFoundDesc}</p><div className="zz-btns zz-center"><Link className="zz-btn zz-btn-primary" to={`${site.base}/`}>{t.home}</Link><Link className="zz-btn zz-btn-outline" to={`${site.base}/search`}>{t.searchSite}</Link></div></div>
 }
 
+let opened = false
 /** 第一次進站要先建立示範環境（session），再讀前台資料 */
 export default function SiteApp() {
   const { site: code = 'main' } = useParams()
   const { ready } = useSession()
   const loc = useLocation()
   if (!ready) return null
+  if (!opened) { opened = true; prime(loc.pathname) } // 第一次進站：示範環境剛建好，站台與頁面內容一起要
   return <SiteRoutes key={code} code={code} path={loc.pathname} />
 }
 function SiteRoutes({ code }: { code: string; path: string }) {
