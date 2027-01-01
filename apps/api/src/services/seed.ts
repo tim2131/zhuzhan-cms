@@ -44,11 +44,11 @@ const SITES = [
 /* ------------------------------------------------------------ 主站台文章 */
 const POSTS: [string, string, string, number, number, string[]][] = [
   // 分類代稱, 標題, 摘要, 幾天前, 圖片編號, 標籤
-  ['exhibition', '「海與光：港町當代藝術特展」12 月開幕', '十二位藝術家以港口的光線、潮汐與航道為題，展出繪畫、裝置與聲音作品。', 1, 1, ['特展']],
-  ['latest-news', '春節期間開館時間調整', '除夕休館，初一至初五延長開放至晚上 8 點，週一照常開館。', 3, 2, ['公告']],
+  ['exhibition', '「海與光：港町當代藝術特展」正式開幕', '十二位藝術家以港口的光線、潮汐與航道為題，展出繪畫、裝置與聲音作品。', 1, 1, ['特展']],
+  ['latest-news', '連續假期開館時間調整', '連假期間延長開放至晚上 8 點，週一照常開館。', 3, 2, ['公告']],
   ['activity', '2027 港町光影藝術節　志工招募中', '藝術節期間需要導覽、引導與活動協助志工，完成培訓可獲服務證明。', 4, 3, ['藝術節']],
   ['education', '週末親子工作坊：用色塊畫一座港口', '從館藏作品出發，帶孩子用剪紙與色塊拼出自己的港口，適合 5–10 歲。', 6, 5, ['親子', '工作坊']],
-  ['exhibition', '「線的日常」館藏素描展　延長展期', '因觀眾反應熱烈，素描收藏展延長至明年 3 月底。', 8, 8, ['常設展']],
+  ['exhibition', '「線的日常」館藏素描展　延長展期', '因觀眾反應熱烈，素描收藏展延長三個月。', 8, 8, ['常設展']],
   ['activity', '策展人導覽：「海與光」的幕後', '策展人帶你看展覽從提案、選件到布展的過程，限額 40 名。', 10, 4, ['導覽', '講座']],
   ['latest-news', '港町美術館獲「年度公共建築設計獎」', '修復後的倉庫群與新展廳獲年度公共建築設計獎（虛構獎項），評審肯定其友善動線。', 13, 6, ['公告']],
   ['announcement', '無障礙服務升級：口述影像導覽上線', '常設展新增口述影像導覽與觸摸展件，視障朋友可免費預約。', 15, 7, ['無障礙', '導覽']],
@@ -217,7 +217,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   const bannerRes = await exec(conn, 'INSERT INTO feeds (sandbox_id, site_id, type, title, created_at) VALUES (?, ?, ?, ?, ?)', [sbx, main, 'banner', '首頁主視覺', past(60)])
   const marqRes = await exec(conn, 'INSERT INTO feeds (sandbox_id, site_id, type, title, created_at) VALUES (?, ?, ?, ?, ?)', [sbx, main, 'marquee', '首頁公告', past(30)])
   await exec(conn, 'INSERT INTO feed_items (feed_id, sort, text, link_type, url) VALUES ?', [[
-    [marqRes.insertId, 1, '春節期間：除夕休館，初一至初五延長開放至 20:00。', 'none', null],
+    [marqRes.insertId, 1, '連續假期：延長開放至 20:00，週一照常開館。', 'none', null],
     [marqRes.insertId, 2, '每週三全天免費入館。', 'url', '/visit'],
     [marqRes.insertId, 3, '2027 港町光影藝術節　導覽預約開放中。', 'url', '/festival'],
   ]])
@@ -237,13 +237,13 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   await P('隱私權政策', 'privacy', PRIVACY, { days: 210, options: { hideTitle: true }, seo: { description: '港町美術館網站蒐集哪些資料、用在哪裡、保存多久。' } })
   await P('資訊安全政策', 'security', SECURITY, { days: 210, options: { hideTitle: true }, seo: { description: '港町美術館如何保護觀眾資料與館藏數位檔案。' } })
   await P('無障礙聲明', 'accessibility', ACCESSIBILITY, { days: 210, options: { hideTitle: true }, seo: { description: '港町美術館網站的無障礙設計與到館協助。' } })
-  await P('2027 年度展覽預告（規劃中）', 'season-2027', X.display('2027', '年度展覽預告', '內容規劃中，預計 2 月公開。'), { vis: 'draft', days: 2 })
+  await P('2027 年度展覽預告（規劃中）', 'season-2027', X.display('2027', '年度展覽預告', '內容規劃中，近期公開。'), { vis: 'draft', days: 2 })
   await P('館員內部作業說明', 'internal', B.section(B.heading('網站維護內部作業說明', '只供館內同仁參考。', 2)), { vis: 'private', days: 40 })
   await P('舊版活動頁（已下架）', 'old-event', B.section(B.heading('2025 夏日夜間開館', '活動已結束。', 2)), { vis: 'draft', days: 300, deleted: 6 })
 
   // ---- 橫幅項目（連到文章或頁面）
   await exec(conn, 'INSERT INTO feed_items (feed_id, sort, media_id, pre_text, alt, link_type, ref_id, url, start_at, end_at) VALUES ?', [[
-    [bannerRes.insertId, 1, mediaId['banner-1.jpg'], '海與光：港町當代藝術特展　即日起至 4 月', '朱紅色的太陽落在藍色海面上，海面有一道道波紋', 'url', null, '/news?category=exhibition', null, null],
+    [bannerRes.insertId, 1, mediaId['banner-1.jpg'], '海與光：港町當代藝術特展　即日起展出', '朱紅色的太陽落在藍色海面上，海面有一道道波紋', 'url', null, '/news?category=exhibition', null, null],
     [bannerRes.insertId, 2, mediaId['banner-2.jpg'], '線的日常：館藏素描展　延長展期', '米白底上排列的細黑線條與一個朱紅色圓圈', 'none', null, null, null, null],
     [bannerRes.insertId, 3, mediaId['banner-3.jpg'], '2027 港町光影藝術節　導覽預約開放', '夜空中交錯的彩色光束', 'page', festival, null, ymd(past(5)), ymd(new Date(Date.now() + 90 * DAY))],
   ]])
@@ -316,7 +316,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   const SUB = {
     hall: {
       admin: uid[`${siteIds.hall}:hall-info`], brand: '港町表演廳', sub: 'show',
-      posts: [['latest-news', '「潮間帶」現代舞首演　加演一場', '首演兩場售罄，加開 3/15 晚場，會員優先購票。', 2], ['show', '港町室內樂團：冬日巴洛克', '以古樂器演出巴洛克時期的協奏曲，演出後有樂手座談。', 5], ['show', '劇團「長堤」：夜航', '一齣關於守燈人的獨角戲，全長 80 分鐘。', 7], ['latest-news', '售票系統維護公告', '12/20 凌晨 0:00–4:00 暫停線上購票。', 9], ['show', '港町青年管樂團：港口進行曲', '每年冬天的固定演出，曲目從進行曲到電影配樂。', 10]] as [string, string, string, number][],
+      posts: [['latest-news', '「潮間帶」現代舞首演　加演一場', '首演兩場售罄，加開一場晚場，會員優先購票。', 2], ['show', '港町室內樂團：冬日巴洛克', '以古樂器演出巴洛克時期的協奏曲，演出後有樂手座談。', 5], ['show', '劇團「長堤」：夜航', '一齣關於守燈人的獨角戲，全長 80 分鐘。', 7], ['latest-news', '售票系統維護公告', '本週日凌晨 0:00–4:00 暫停線上購票。', 9], ['show', '港町青年管樂團：港口進行曲', '每年冬天的固定演出，曲目從進行曲到電影配樂。', 10]] as [string, string, string, number][],
       home: (cat: string) => [
         B.hero('/seed/venue-hall.jpg', '今晚，<br>港町表演廳', '音樂、戲劇與舞蹈，每週四到週日都有演出。', B.buttons([B.button('近期節目', '#shows'), B.button('購票說明', '#tickets', 'light')]), { kicker: 'TONIGHT', align: 'center' }),
         `<div id="shows">${B.section(B.postCards({ category: cat, count: 3, title: '近期節目', subtitle: 'ON STAGE', more: '全部節目', moreHref: '/news' }))}</div>`,
@@ -359,7 +359,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
   }
   const ARCHIVE = {
     admin: uid[`${siteIds.archive}:archive-info`], brand: '港町數位典藏', sub: 'release',
-    posts: [['release', '新功能：用顏色找作品', '選一個顏色，就能找出主色相近的館藏。', 4], ['release', '開放 IIIF 影像服務', '研究者可以用 IIIF 標準把館藏影像放進自己的研究工具。', 11], ['latest-news', '寒假期間客服時間調整', '線上客服 1/20–2/10 改為上午 10 點到下午 4 點。', 16]] as [string, string, string, number][],
+    posts: [['release', '新功能：用顏色找作品', '選一個顏色，就能找出主色相近的館藏。', 4], ['release', '開放 IIIF 影像服務', '研究者可以用 IIIF 標準把館藏影像放進自己的研究工具。', 11], ['latest-news', '連假期間客服時間調整', '連假期間，線上客服改為上午 10 點到下午 4 點。', 16]] as [string, string, string, number][],
     home: () => [
       X.heroSplit('/seed/news-3.jpg', '黑底上排列的米白圓點', 'HARBOR ARCHIVE', '4,200 件館藏，<br>一個搜尋框就找得到', '高解析影像、完整的作品資料與開放授權，給研究、教學與創作使用。', B.buttons([B.button('開始搜尋', '/t/archive/search'), B.button('看方案', '#plans', 'outline')])),
       X.logos('已經在使用的單位', ['港町大學', '海岸研究室', '燈塔出版', '藍色工作室', '長堤基金會']),
