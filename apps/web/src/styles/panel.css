@@ -533,7 +533,7 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
 }
 /* 手機：清單類的表格改成一列一張卡（勾選｜標題在上、狀態在下｜操作），標題有完整的寬度，操作按鈕不用左右滑才找得到 */
 .only-sm { display: none; }
-@media (min-width: 601px) { .as-list td.cell-main { min-width: 240px; } }
+@media (min-width: 601px) { .as-list td.title-td { min-width: 260px; } .t-tpl td.cell-main { min-width: 240px; } }
 @media (max-width: 600px) {
   .only-sm { display: revert; }
   .badge.only-sm { display: inline-flex; }
