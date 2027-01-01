@@ -133,6 +133,7 @@ final class Sandbox
     private static function remapBody(?string $json, array $map): ?string
     {
         if ($json === null) return null;
+        $json = str_replace('© 2026', '© ' . gmdate('Y', time() + 8 * 3600), $json); // 頁尾年份跟著今年
         $json = preg_replace_callback('/(&quot;|\\\\")(feed|nav)\1:(\d+)/', function ($m) use ($map) {
             $t = $m[2] === 'feed' ? 'feeds' : 'navbars';
             return $m[1] . $m[2] . $m[1] . ':' . ($map[$t][(int) $m[3]] ?? $m[3]);
