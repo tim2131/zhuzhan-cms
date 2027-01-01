@@ -97,10 +97,11 @@ export default function EditorPage({ kind }: { kind: Kind }) {
     let alive = true
     ;(async () => {
       const opt = (r: { items: { id: number; title: string }[] } | null) => (r?.items ?? []).map((x) => ({ id: x.id, label: x.title }))
+      // 沒有管理權限的人用不到這些選單，不用去問
       const [navs, banners, marquees, catList] = await Promise.all([
-        api.get<{ items: { id: number; title: string }[] }>('/panel/navbars').catch(() => null),
-        api.get<{ items: { id: number; title: string }[] }>('/panel/feeds', { type: 'banner' }).catch(() => null),
-        api.get<{ items: { id: number; title: string }[] }>('/panel/feeds', { type: 'marquee' }).catch(() => null),
+        can('nav.manage') ? api.get<{ items: { id: number; title: string }[] }>('/panel/navbars').catch(() => null) : null,
+        can('banner.manage') ? api.get<{ items: { id: number; title: string }[] }>('/panel/feeds', { type: 'banner' }).catch(() => null) : null,
+        can('marquee.manage') ? api.get<{ items: { id: number; title: string }[] }>('/panel/feeds', { type: 'marquee' }).catch(() => null) : null,
         api.get<{ items: Term[] }>('/panel/terms', { taxonomy: 'post_category' }).catch(() => ({ items: [] as Term[] })),
       ])
       if (!alive) return

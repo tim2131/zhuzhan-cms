@@ -59,9 +59,10 @@ cd ../.. && npm run dev -w @zz/web      # 網站 http://localhost:5173（/api �
 ```bash
 cd apps/server && php artisan test      # 單元測試：淨化、上傳格式、權限、密碼規則、IP 判斷
 
-# 端到端＋資安測試（35 項）：對 Laravel 伺服器跑（Node 版也跑同一組，確保兩邊一致）
-APP_ENV=testing DB_DATABASE=zhuzhan_lv_test php -S 127.0.0.1:4201 -t apps/server/public &
-cd apps/api && API_BASE=http://127.0.0.1:4201 TEST_DATABASE_URL=mysql://zz:zz-local@127.0.0.1:3306/zhuzhan_lv_test npx vitest run
+# 端到端＋資安測試（53 項）：對 Laravel 伺服器跑（Node 版也跑同一組，確保兩邊一致）
+# AI 助手用模擬供應商；OWNER_PASSWORD 是站長模式測試用的
+APP_ENV=testing DB_DATABASE=zhuzhan_lv_test AI_MOCK=1 AI_MAX_CONCURRENT=1 OWNER_PASSWORD=Owner-Test-Pass-2026x php -S 127.0.0.1:4201 -t apps/server/public &
+cd apps/api && API_BASE=http://127.0.0.1:4201 OWNER_TEST_PASSWORD=Owner-Test-Pass-2026x TEST_DATABASE_URL=mysql://zz:zz-local@127.0.0.1:3306/zhuzhan_lv_test npx vitest run
 ```
 
 示範資料改了（`apps/api/src/services/seed.ts`、`packages/shared`）之後，重新匯出給 Laravel：
