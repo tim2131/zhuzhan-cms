@@ -198,7 +198,7 @@ export default function PanelLayout() {
                 <div style={{ padding: '8px 10px 10px' }}><b>{me.name}</b><div className="muted" style={{ fontSize: 12.5 }}>{me.account}・{me.roleLabel}</div></div>
                 <div className="menu-sep" />
                 <Link to="/panel/profile" className="menu-item" role="menuitem" onClick={close}><User />個人專區</Link>
-                <button type="button" role="menuitemcheckbox" aria-checked={bar} className="menu-item" onClick={() => { setBarOn(!bar); setBar(!bar) }}><PanelTop />看網站時顯示工具列{bar && <Check style={{ marginLeft: 'auto', color: 'var(--brand)' }} />}</button>
+                <button type="button" role="menuitemcheckbox" aria-checked={bar} className="menu-item" onClick={() => { setBarOn(!bar); setBar(!bar) }}><PanelTop />網站上方工具列{bar && <Check style={{ marginLeft: 'auto', color: 'var(--brand)' }} />}</button>
                 <div className="menu-label">外觀</div>
                 {([['light', '淺色', <Sun key="s" />], ['dark', '深色', <Moon key="m" />], ['auto', '跟隨系統', <SlidersHorizontal key="a" />]] as const).map(([v, l, ic]) => (
                   <button key={v} type="button" role="menuitemradio" aria-checked={theme === v} className="menu-item" onClick={() => setTheme(v)}>{ic}{l}{theme === v && <Check style={{ marginLeft: 'auto', color: 'var(--brand)' }} />}</button>
