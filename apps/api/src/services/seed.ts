@@ -411,7 +411,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
     const marq = (await exec(conn, 'INSERT INTO feeds (sandbox_id, site_id, type, title, created_at) VALUES (?, ?, ?, ?, ?)', [sbx, sid, 'marquee', 'Home notices', past(20)])).insertId
     await exec(conn, 'INSERT INTO feed_items (feed_id, sort, text, link_type, url) VALUES ?', [[
       [marq, 1, 'Free admission every Wednesday.', 'url', u('visit')],
-      [marq, 2, 'Lunar New Year: closed on New Year’s Eve, open until 8 pm on days 1–5.', 'none', null],
+      [marq, 2, 'Long weekend: open until 8 pm, and on Monday as usual.', 'none', null],
     ]])
     const EP = async (title: string, slug: string, html: string, days: number, o: { hide?: boolean; desc?: string } = {}) =>
       (await exec(conn, `INSERT INTO contents (sandbox_id, site_id, kind, title, slug, visibility, author_id, body, seo, options, published_at, created_at, updated_at) VALUES (?, ?, 'page', ?, ?, 'publish', ?, ?, ?, ?, ?, ?, ?)`, [
@@ -446,7 +446,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
       [exh, 'Everyday Lines: Drawings from the Collection', 'Over 80 drawings from the collection, extended by popular demand.', 'news-7.jpg', 14],
       [exh, 'Paper Tides: Family Workshop Show', 'Collages made by families in our weekend workshops.', 'news-4.jpg', 22],
       [cat, 'Wednesday evenings: free late opening', 'The museum stays open until 21:00 on Wednesdays this spring.', 'venue-warehouse.jpg', 4],
-      [cat, 'Lunar New Year opening hours', 'Closed on New Year’s Eve, open until 20:00 on days one to five.', 'banner-2.jpg', 9],
+      [cat, 'Long weekend opening hours', 'Open until 20:00 over the long weekend, and on Monday as usual.', 'banner-2.jpg', 9],
       [cat, 'English tours now every day', 'Our volunteer guides now lead an English tour at 11:00 every day.', 'about.jpg', 18],
     ]
     for (const [i, [c, t, e, img, ago]] of posts.entries()) {
