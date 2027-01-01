@@ -442,7 +442,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
       B.section(B.quote('A museum is not a place to lock art away. It is where a city learns to see itself again.', 'Director Hsu Ming-che')),
     ].join(''), 90, { hide: true })
     const posts: [number, string, string, string, number][] = [
-      [exh, 'Sea and Light: Contemporary Art from the Harbor', 'Twelve artists respond to the changing light over the port. Until April.', 'news-1.jpg', 6],
+      [exh, 'Sea and Light: Contemporary Art from the Harbor', 'Twelve artists respond to the changing light over the port. Now on show.', 'news-1.jpg', 6],
       [exh, 'Everyday Lines: Drawings from the Collection', 'Over 80 drawings from the collection, extended by popular demand.', 'news-7.jpg', 14],
       [exh, 'Paper Tides: Family Workshop Show', 'Collages made by families in our weekend workshops.', 'news-4.jpg', 22],
       [cat, 'Wednesday evenings: free late opening', 'The museum stays open until 21:00 on Wednesdays this spring.', 'venue-warehouse.jpg', 4],
@@ -453,7 +453,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
       await exec(conn, `INSERT INTO contents (sandbox_id, site_id, kind, title, visibility, author_id, body, excerpt, category_id, featured_media_id, published_at, created_at) VALUES (?, ?, 'post', ?, 'publish', ?, ?, ?, ?, ?, ?, ?)`, [sbx, sid, t, admin, body(B.section(B.text(`<p>${e}</p><p>For more information, call +886 7 000 1987 or write to hello@harbor-museum.example.</p>`) + B.figure(`/seed/${img}`, ''))), e, c, M[img], past(ago, 10 + i), past(ago)])
     }
     await exec(conn, 'INSERT INTO feed_items (feed_id, sort, media_id, pre_text, alt, link_type, ref_id, url, start_at, end_at) VALUES ?', [[
-      [banner, 1, M['banner-1.jpg'], 'Sea and Light — until April', 'A vermilion sun setting over a blue sea with rippling lines', 'url', null, u('news?category=exhibitions'), null, null],
+      [banner, 1, M['banner-1.jpg'], 'Sea and Light — now on show', 'A vermilion sun setting over a blue sea with rippling lines', 'url', null, u('news?category=exhibitions'), null, null],
       [banner, 2, M['banner-2.jpg'], 'Everyday Lines — extended', 'Fine black lines and a vermilion circle on an off-white ground', 'page', visit, null, null, null],
     ]])
     await exec(conn, 'INSERT INTO nav_items (navbar_id, sort, title, type, ref_id, url) VALUES ?', [[

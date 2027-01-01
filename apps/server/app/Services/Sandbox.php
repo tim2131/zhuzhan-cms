@@ -7,24 +7,26 @@ use App\Support\J;
 
 /**
  * 訪客沙盒：每位訪客第一次進站時，從示範資料快照（database/demo/snapshot.json）複製一份完整的網站，
- * 所有 ID 重新對應、日期以「現在」重新換算；閒置超過期限自動清除。
+ * 所有 ID 重新對應、日期以「現在」重新換算；超過期限自動清除。
  * 快照由 TypeScript 的示範資料產生（apps/api/scripts-export.ts），兩邊永遠一致。
  */
 final class Sandbox
 {
     private static ?array $snap = null;
     private static int $now = 0;
+    /** 示範活動「光影藝術節」的年份和月份：永遠是接下來的那個月 */
+    private static array $fest = [];
 
     public static function ttl(): int { return (int) round(config('zz.sandbox_ttl_hours') * 3600); }
 
     public static function find(string $id): ?array
     {
-        $r = Db::one('SELECT id, last_seen_at, permanent FROM sandboxes WHERE id = ?', [$id]);
+        $r = Db::one('SELECT id, created_at, last_seen_at, permanent FROM sandboxes WHERE id = ?', [$id]);
         if (!$r) return null;
         $last = J::ts($r['last_seen_at']);
         $permanent = (bool) $r['permanent'];
-        // 站長的正式資料不會到期
-        if (!$permanent && time() - $last > self::ttl()) return null;
+        // 從建立那天算起，示範公告的日期才不會越放越舊。站長的正式資料不會到期
+        if (!$permanent && time() - J::ts($r['created_at']) > self::ttl()) return null;
         return ['id' => $r['id'], 'lastSeen' => $last, 'permanent' => $permanent];
     }
 
@@ -106,12 +108,13 @@ final class Sandbox
             Db::exec('DELETE FROM revisions WHERE sandbox_id = ?', [$id]);
             Db::exec('DELETE FROM sites WHERE sandbox_id = ?', [$id]);
             self::seed($id);
+            Db::exec('UPDATE sandboxes SET created_at = ? WHERE id = ?', [J::now(), $id]);
         });
     }
 
     public static function purge(): int
     {
-        return Db::exec('DELETE FROM sandboxes WHERE permanent = 0 AND last_seen_at < ?', [J::now(-self::ttl())]);
+        return Db::exec('DELETE FROM sandboxes WHERE permanent = 0 AND created_at < ?', [J::now(-self::ttl())]);
     }
 
     /* ------------------------------------------------------------ 複製快照 */
@@ -126,7 +129,22 @@ final class Sandbox
     {
         if (is_array($v) && array_key_exists('$t', $v)) return gmdate('Y-m-d H:i:s', self::$now + (int) $v['$t']);
         if (is_array($v) && array_key_exists('$d', $v)) return gmdate('Y-m-d', strtotime(gmdate('Y-m-d', self::$now) . ' 00:00:00 UTC') + (int) $v['$d'] * 86400);
-        return $v;
+        return is_string($v) ? strtr($v, self::$fest) : $v;
+    }
+
+    /** 快照裡的藝術節寫的是 2027 年 3 月（3/1–3/30），換成下個月；二月放不下三十天，直接到三月 */
+    private static function festival(int $now): array
+    {
+        $at = $now + 8 * 3600;
+        $y = (int) gmdate('Y', $at);
+        $m = (int) gmdate('n', $at) + 1;
+        if ($m > 12) { $m = 1; $y++; }
+        if ($m === 2) $m = 3;
+        $out = [];
+        foreach (['2027 港町光影藝術節', '2027 光影藝術節', 'HARBOR LIGHTS 2027', '2027 年度展覽預告', 'season-2027', 'zz-eyebrow\\">2027<'] as $s) $out[$s] = str_replace('2027', (string) $y, $s);
+        foreach (['1–3/7', '8–3/21', '22–3/30'] as $s) $out['>3/' . $s . '<'] = '>' . $m . '/' . str_replace('–3/', '–' . $m . '/', $s) . '<';
+        $out['最後更新：2026 年 12 月'] = '最後更新：' . gmdate('Y 年 n 月', $at - 20 * 86400);
+        return $out;
     }
 
     /** 編輯器內容裡的元件設定（data-props）與站內圖片網址也要換成新的 ID */
@@ -145,6 +163,7 @@ final class Sandbox
     {
         $s = self::snapshot();
         self::$now = time();
+        self::$fest = self::festival(self::$now);
         $map = ['sites' => [], 'users' => [], 'terms' => [], 'media' => [], 'contents' => [], 'templates' => [], 'navbars' => [], 'nav_items' => [], 'feeds' => []];
         // 用參照取得最新的對應表（箭頭函式會複製一份，後來加入的 ID 看不到）
         $m = function (string $t, $old) use (&$map) { return $old === null ? null : ($map[$t][(int) $old] ?? null); };
