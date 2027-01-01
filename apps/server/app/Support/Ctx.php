@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Cookie;
  */
 final class Ctx
 {
-    /** @var array{id:string,lastSeen:int}|null */
+    /** @var array{id:string,lastSeen:int,expires:?int,permanent:bool}|null */
     public ?array $sandbox = null;
     /** @var array{id:int,account:string,name:string,email:string,role:string,homeSiteId:int,mustChange:bool}|null */
     public ?array $user = null;

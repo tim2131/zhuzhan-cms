@@ -26,8 +26,9 @@ final class Sandbox
         $last = J::ts($r['last_seen_at']);
         $permanent = (bool) $r['permanent'];
         // 從建立那天算起，示範公告的日期才不會越放越舊。站長的正式資料不會到期
-        if (!$permanent && time() - J::ts($r['created_at']) > self::ttl()) return null;
-        return ['id' => $r['id'], 'lastSeen' => $last, 'permanent' => $permanent];
+        $created = J::ts($r['created_at']);
+        if (!$permanent && time() - $created > self::ttl()) return null;
+        return ['id' => $r['id'], 'lastSeen' => $last, 'expires' => $permanent ? null : $created + self::ttl(), 'permanent' => $permanent];
     }
 
     /**
@@ -64,7 +65,7 @@ final class Sandbox
             if ($u['account'] !== $account && !Db::one('SELECT id FROM users WHERE site_id = ? AND account = ? AND id <> ?', [$u['site_id'], $account, $u['id']])) Db::exec('UPDATE users SET account = ? WHERE id = ?', [$account, $u['id']]);
             if (!password_verify($pw, $u['password_hash'])) Db::exec('UPDATE users SET password_hash = ?, password_changed_at = ?, token_version = token_version + 1, failed_count = 0, locked_until = NULL WHERE id = ?', [password_hash($pw, PASSWORD_BCRYPT, ['cost' => (int) config('zz.bcrypt_cost')]), J::now(), $u['id']]);
         }
-        return ['id' => $r['id'], 'lastSeen' => J::ts($r['last_seen_at']), 'permanent' => true];
+        return ['id' => $r['id'], 'lastSeen' => J::ts($r['last_seen_at']), 'expires' => null, 'permanent' => true];
     }
 
     /** 正式資料裡的站長帳號：主站台第一個最高管理者 */
@@ -97,7 +98,7 @@ final class Sandbox
             self::seed($id);
         });
         Db::exec("INSERT INTO counters (k, n) VALUES ('visits', 1) ON DUPLICATE KEY UPDATE n = n + 1");
-        return ['id' => $id, 'lastSeen' => time(), 'permanent' => false];
+        return ['id' => $id, 'lastSeen' => time(), 'expires' => time() + self::ttl(), 'permanent' => false];
     }
 
     /** 重設示範資料：刪掉站台（其餘資料表依外鍵連帶刪除）與修訂版本，再重新複製 */

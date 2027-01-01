@@ -22,6 +22,8 @@ return new class extends Migration
         'Lunar New Year opening hours' => 'Long weekend opening hours',
         'Closed on New Year’s Eve, open until 20:00 on days one to five.' => 'Open until 20:00 over the long weekend, and on Monday as usual.',
         'Until April.' => 'Now on show.',
+        '© 2026 港町' => '© 2027 港町',
+        '© 2026 Harbor' => '© 2027 Harbor',
         'Sea and Light — until April' => 'Sea and Light — now on show',
     ];
 
@@ -29,15 +31,22 @@ return new class extends Migration
         'contents' => ['title', 'excerpt', 'body', 'pending_body'],
         'revisions' => ['title', 'body'],
         'feed_items' => ['text', 'pre_text'],
+        'templates' => ['body'],
     ];
 
     public function up(): void
     {
+        // 一個欄位只掃一次：十幾組文字疊成一句 REPLACE，資料多的時候啟動才不會拖太久
         foreach (self::COLUMNS as $table => $cols) {
             foreach ($cols as $c) {
+                [$set, $where, $in, $like] = [$c, [], [], []];
                 foreach (self::TEXT as $old => $new) {
-                    DB::update("UPDATE {$table} SET {$c} = REPLACE({$c}, ?, ?) WHERE {$c} LIKE ?", [$old, $new, '%' . addcslashes($old, '%_\\') . '%']);
+                    $set = "REPLACE({$set}, ?, ?)";
+                    array_push($in, $old, $new);
+                    $where[] = "{$c} LIKE ?";
+                    $like[] = '%' . addcslashes($old, '%_\\') . '%';
                 }
+                DB::update("UPDATE {$table} SET {$c} = {$set} WHERE " . implode(' OR ', $where), [...$in, ...$like]);
             }
         }
     }

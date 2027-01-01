@@ -19,10 +19,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
-// 健康檢查（Render 與排程喚醒用）：不建立沙盒、不計入限流
+// 健康檢查（Render 與排程喚醒用）：不建立沙盒、不計入限流。v 是線上跑的版本（Git 的前 7 碼），推上去之後看這裡就知道更新好了沒
 Route::get('/health', function () {
     DB::select('SELECT 1');
-    return ['ok' => true];
+    return ['ok' => true, 'v' => substr((string) config('zz.version'), 0, 7)];
 })->withoutMiddleware([Boot::class, Throttle::class.':api']);
 
 // CSP 違規回報：瀏覽器直接送出，不帶 CSRF；每分鐘最多 60 筆，只寫伺服器日誌

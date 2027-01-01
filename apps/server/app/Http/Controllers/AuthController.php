@@ -67,7 +67,7 @@ class AuthController extends Controller
             'ownerLogin' => strlen((string) config('zz.owner_password')) >= 12,
             'demo' => $owner
                 ? ['password' => '', 'accounts' => [], 'sites' => $siteList, 'expiresAt' => null]
-                : ['password' => Shared::c('demoPassword'), 'accounts' => Shared::c('demoAccounts'), 'sites' => $siteList, 'expiresAt' => gmdate('Y-m-d\TH:i:s', $ctx->sandbox['lastSeen'] + Sandbox::ttl()) . '.000Z'],
+                : ['password' => Shared::c('demoPassword'), 'accounts' => Shared::c('demoAccounts'), 'sites' => $siteList, 'expiresAt' => gmdate('Y-m-d\TH:i:s', $ctx->sandbox['expires']) . '.000Z'],
         ];
     }
 

@@ -1,6 +1,8 @@
 <?php
 // 築站的環境設定：缺少或太弱的設定在正式環境直接拒絕啟動（見 AppServiceProvider）
 return [
+    // 線上跑的版本：Render 會自動帶入
+    'version' => env('RENDER_GIT_COMMIT', 'dev'),
     'jwt_secret' => env('JWT_SECRET', ''),
     'cors_origins' => array_values(array_filter(array_map(fn ($s) => rtrim(trim($s), '/'), explode(',', (string) env('CORS_ORIGINS', 'http://localhost:5173') . ',' . (string) env('RENDER_EXTERNAL_URL', ''))))),
     'cookie_secure' => env('COOKIE_SECURE') !== null ? filter_var(env('COOKIE_SECURE'), FILTER_VALIDATE_BOOL) : env('APP_ENV') === 'production',
