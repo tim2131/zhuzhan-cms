@@ -1,6 +1,7 @@
 /* 站台清單：後台（整頁樣式）與前台工具列（shadow root）共用，所以這裡只用 tokens.css 的變數，不依賴其他樣式 */
 .site-mark { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: var(--c-white); font-weight: 700; font-size: 12px; flex: none; text-transform: uppercase; }
 
+.sm-layer, .sm-layer * { box-sizing: border-box; }
 .sm-layer { position: fixed; inset: 0; z-index: 70; }
 .sm { position: absolute; left: var(--x); top: var(--y); width: 380px; max-height: min(var(--h), 620px); display: flex; flex-direction: column; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); font: 400 14px/1.5 var(--font); text-align: left; animation: sm-pop var(--dur) var(--ease); overflow: hidden; }
 @keyframes sm-pop { from { opacity: 0; transform: translateY(-6px); } }

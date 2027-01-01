@@ -1,6 +1,7 @@
 /* 前台工具列（shadow root 裡）。用固定的深色底，和每個站台的配色分得開；顏色沿用編輯器的深色變數 */
 :host { all: initial; display: block; }
 @media print { :host { display: none; } }
+.bar, .bar * { box-sizing: border-box; }
 .bar { display: flex; align-items: stretch; gap: 2px; height: 42px; padding: 0 10px; background: var(--editor-chrome); color: var(--editor-ink); font: 500 13.5px/1 var(--font); -webkit-font-smoothing: antialiased; }
 .it { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 0 11px; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background var(--dur); }
 a.it:hover, button.it:hover, .it[aria-expanded='true'] { background: var(--editor-chrome-2); }
