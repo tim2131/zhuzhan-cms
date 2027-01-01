@@ -48,10 +48,16 @@ export function SiteMenu({ anchor, rows, current, title, foot, onClose, root }: 
     return () => { page.overflow = was; anchor.focus({ preventScroll: true }) }
   }, [anchor])
 
+  // 點到清單裡的空白處時焦點會離開，所以 Esc 聽整個頁面
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    document.addEventListener('keydown', esc, true)
+    return () => document.removeEventListener('keydown', esc, true)
+  }, [onClose])
+
   const keys = (e: React.KeyboardEvent) => {
     const el = box.current!
     const active = (el.getRootNode() as Document | ShadowRoot).activeElement as HTMLElement | null
-    if (e.key === 'Escape') { e.stopPropagation(); onClose(); return }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       const list = [...el.querySelectorAll<HTMLElement>('.sm-go')]
