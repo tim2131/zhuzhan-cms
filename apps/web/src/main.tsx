@@ -5,6 +5,7 @@ import { prime, returning } from './lib/prime'
 import './styles/palette.css'
 import './styles/tokens.css'
 import './styles/panel.css'
+import './panel/sites/site-menu.css'
 import App from './App'
 
 // 一進網站就先叫醒 API（免費主機可能在休眠），不等結果

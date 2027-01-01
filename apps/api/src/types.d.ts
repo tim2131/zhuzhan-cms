@@ -12,6 +12,8 @@ declare global {
       }
       /** 目前操作的站台 */
       site?: { id: number; code: string; name: string; isMain: boolean; settings: SiteSettings }
+      /** 分頁指定的站台（X-Site）不存在或進不去 */
+      siteGone?: boolean
       perms?: Set<string>
     }
   }

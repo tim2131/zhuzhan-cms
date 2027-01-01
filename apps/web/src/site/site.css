@@ -294,12 +294,19 @@
 .zz-pager a, .zz-pager span { min-width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--zz-border); text-decoration: none !important; color: var(--zz-text) !important; padding: 0 10px; }
 .zz-pager [aria-current='page'] { background: var(--zz-primary); color: var(--zz-on-primary) !important; border-color: var(--zz-primary); }
 .zz-totop { position: fixed; right: 20px; bottom: 20px; width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--zz-primary); color: var(--zz-on-primary); box-shadow: 0 8px 20px -6px var(--zz-c-black-a35); cursor: pointer; display: grid; place-items: center; z-index: 30; }
+.zz-totop { transition: translate .3s ease; }
+.zz-totop.no-room { visibility: hidden; }
 .zz-totop::before { content: ''; width: 10px; height: 10px; border-left: 2px solid currentColor; border-top: 2px solid currentColor; transform: rotate(45deg) translate(2px, 2px); }
 .zz-preview-band { position: sticky; top: 0; z-index: 90; display: flex; align-items: center; gap: 12px; justify-content: center; padding: 8px 16px; background: var(--zz-c-orange-629); color: var(--zz-c-white); font: 600 13px/1.4 system-ui, sans-serif; flex-wrap: wrap; }
 .zz-preview-band button { border: 1px solid var(--zz-c-white-a60); background: none; color: inherit; border-radius: 6px; padding: 3px 10px; cursor: pointer; font: inherit; }
 .zz-lock { max-width: 420px; margin: 0 auto; text-align: center; }
 .zz-lock form { display: flex; gap: 8px; margin-top: 16px; }
 .zz-lock input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--zz-border); border-radius: 8px; font: inherit; }
+
+/* 登入後的工具列還在下載時先留好高度，網站內容才不會往下跳（高度和 admin-bar.css 相同） */
+.zz-bar-space { height: 42px; background: var(--editor-chrome); }
+@media (max-width: 640px) { .zz-bar-space { height: 48px; } }
+@media print { .zz-bar-space { display: none; } }
 
 /* ------------------------------------------------------------ 組合區塊 */
 .zz-eyebrow { display: inline-block; font-size: .78em; font-weight: 700; letter-spacing: .18em; color: var(--zz-primary); margin-bottom: 14px; text-transform: uppercase; }

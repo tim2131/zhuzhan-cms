@@ -9,7 +9,11 @@
 // - 最多等 75 秒（Render 冷啟動約 1 分鐘）；逾時回 503，前端會顯示「正在喚醒」並自動重試
 export const config = { matcher: '/api/:path*' }
 
-const PASS_REQ = ['accept', 'accept-language', 'content-type', 'cookie', 'origin', 'referer', 'user-agent', 'x-csrf-token', 'x-requested-with', 'if-none-match', 'range']
+const PASS_REQ = [
+  'accept', 'accept-language', 'content-type', 'cookie', 'origin', 'referer', 'user-agent', 'x-csrf-token', 'x-requested-with', 'if-none-match', 'range',
+  // 後台自己的標頭（要和 apps/server/config/cors.php 的 allowed_headers 一致，少一個功能就會壞：例如少了 x-filename 就不能上傳檔案）
+  'x-site', 'x-panel-path', 'x-filename', 'x-replace-id', 'x-category-id', 'x-alt',
+]
 const DROP_RES = ['content-encoding', 'content-length', 'transfer-encoding', 'connection', 'keep-alive']
 const TIMEOUT_MS = 75_000
 

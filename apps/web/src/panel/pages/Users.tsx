@@ -51,20 +51,21 @@ export default function Users() {
           <label className="sr-only" htmlFor="us-r">角色</label><select id="us-r" className="select input-sm" style={{ width: 'auto' }} value={role} onChange={(e) => setRole(e.target.value)}><option value="">所有角色</option>{(['super', 'admin', 'user', 'rescue'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
           <div className="chips">{[['', '全部'], ['active', '啟用'], ['disabled', '停用'], ['locked', '鎖定中']].map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={status === v} onClick={() => setStatus(v)}>{l}</button>)}</div>
         </div>
-        <div className="table-wrap"><table className="table t-users">
-          <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.map((i) => i.id) : [])} /></th><th>姓名／帳號</th><th>電子信箱</th><th>角色</th><th>狀態</th><th>最後登入</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
+        <div className="table-wrap"><table className="table as-list">
+          <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.map((i) => i.id) : [])} /></th><th className="cell-main">姓名／帳號</th><th className="hide-sm">電子信箱</th><th className="hide-sm">角色</th><th className="cell-sub">狀態</th><th className="hide-sm">最後登入</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
           <tbody>{loading && !data ? <SkeletonRows cols={7} /> : items.map((u) => (
             <tr key={u.id} className={sel.includes(u.id) ? 'is-selected' : ''}>
               <td className="col-check"><input type="checkbox" aria-label={`選取「${u.name}」`} checked={sel.includes(u.id)} onChange={(e) => setSel(e.target.checked ? [...sel, u.id] : sel.filter((x) => x !== u.id))} /></td>
-              <td><div className="row"><span className="avatar">{u.name.slice(-2)}</span><div style={{ minWidth: 0 }}><div className="title-cell">{u.name}{u.id === me!.id && <span className="badge brand no-dot" style={{ marginLeft: 6, height: 20 }}>我</span>}</div><div className="sub mono">{u.account}</div></div></div></td>
-              <td className="muted mono" style={{ fontSize: 13 }}>{u.email}</td>
-              <td><span className={`badge no-dot ${u.role === 'super' || u.role === 'rescue' ? 'brand' : ''}`}>{u.roleLabel}</span></td>
-              <td><div className="row wrap" style={{ gap: 4 }}>
+              <td className="cell-main"><div className="row"><span className="avatar">{u.name.slice(-2)}</span><div style={{ minWidth: 0 }}><div className="title-cell">{u.name}{u.id === me!.id && <span className="badge brand no-dot" style={{ marginLeft: 6, height: 20 }}>我</span>}</div><div className="sub mono">{u.account}</div></div></div></td>
+              <td className="muted mono hide-sm" style={{ fontSize: 13 }}>{u.email}</td>
+              <td className="hide-sm"><span className={`badge no-dot ${u.role === 'super' || u.role === 'rescue' ? 'brand' : ''}`}>{u.roleLabel}</span></td>
+              <td className="cell-sub"><div className="row wrap" style={{ gap: 4 }}>
+                <span className="only-sm badge no-dot">{u.roleLabel}</span>
                 {u.status === 'disabled' ? <span className="badge">停用</span> : u.expired ? <span className="badge danger">已過期</span> : <span className="badge ok">啟用</span>}
                 {u.locked && <span className="badge warn"><Lock size={11} />鎖定中</span>}
                 {u.mustChange && <span className="badge info no-dot">待改密碼</span>}
               </div></td>
-              <td className="muted num">{u.lastLoginAt ? ago(u.lastLoginAt) : '從未登入'}</td>
+              <td className="muted num hide-sm">{u.lastLoginAt ? ago(u.lastLoginAt) : '從未登入'}</td>
               <td className="col-actions"><div className="row-actions">
                 {can('user.manage') && <Button size="sm" variant="ghost" icon={<PenLine />} onClick={() => setEdit(u.id)}>編輯</Button>}
                 {can('user.manage') && (

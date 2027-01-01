@@ -30,7 +30,8 @@ export const authRouter = Router()
 async function me(req: Request) {
   if (!req.user || !req.site) return null
   const sites = req.user.role === 'super' || req.user.role === 'rescue'
-    ? (await q(pool, 'SELECT id, code, name, is_main, status FROM sites WHERE sandbox_id = ? ORDER BY is_main DESC, id', [req.sandbox!.id]))
+    // 站台清單帶上「等你審核」的篇數：不用一個一個切過去看
+    ? (await q(pool, "SELECT s.id, s.code, s.name, s.is_main, s.status, (SELECT COUNT(*) FROM contents c WHERE c.site_id = s.id AND c.review_status = 'pending' AND c.deleted_at IS NULL AND (c.review_by IS NULL OR c.review_by <> ?)) AS pending FROM sites s WHERE s.sandbox_id = ? ORDER BY s.is_main DESC, s.id", [req.user.id, req.sandbox!.id]))
     : []
   const home = await getSite(pool, req.sandbox!.id, { id: req.user.homeSiteId })
   const canSwitch = !!home?.isMain && (req.user.role === 'super' || req.user.role === 'rescue')
@@ -39,7 +40,7 @@ async function me(req: Request) {
     mustChange: req.user.mustChange, perms: [...(req.perms ?? [])],
     site: { id: req.site.id, code: req.site.code, name: req.site.name, isMain: req.site.isMain, homePageId: req.site.settings.web.homePageId, theme: req.site.settings.theme },
     homeSiteId: req.user.homeSiteId,
-    sites: canSwitch ? sites.map((s) => ({ id: s.id as number, code: s.code as string, name: s.name as string, isMain: !!s.is_main, status: s.status as string })) : [],
+    sites: canSwitch ? sites.map((s) => ({ id: s.id as number, code: s.code as string, name: s.name as string, isMain: !!s.is_main, status: s.status as string, pending: Number(s.pending) })) : [],
     idleMinutes: home?.settings.users.login.idleLogoutMinutes ?? 30,
     pendingReviews: req.perms?.has('post.review')
       ? Number((await q(pool, "SELECT COUNT(*) AS n FROM contents WHERE site_id = ? AND review_status = 'pending' AND deleted_at IS NULL AND (review_by IS NULL OR review_by <> ?)", [req.site.id, req.user.id]))[0].n)

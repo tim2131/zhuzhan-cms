@@ -20,6 +20,7 @@ class Need
         if ($what === 'auth' || $what === 'panel' || $what === 'perm') {
             if (!$ctx->user) throw ApiError::unauthorized();
             if ($what !== 'auth' && $ctx->user['mustChange']) throw new ApiError(403, '請先變更密碼才能繼續使用', 'MUST_CHANGE_PASSWORD');
+            if ($what !== 'auth' && $ctx->siteGone) throw new ApiError(409, '找不到你正在管理的站台（可能已經刪除，或換了登入帳號），已經幫你回到原本的站台', 'SITE_GONE');
             if ($what === 'perm') $ctx->need(...$perms);
         }
         return $next($request);

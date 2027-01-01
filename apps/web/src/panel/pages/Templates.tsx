@@ -44,16 +44,16 @@ export default function Templates() {
           {can('post.template') && <button role="tab" className="tab" aria-selected={type === 'post'} onClick={() => { setType('post'); setSel([]) }}>文章模板</button>}
         </div>
         <div className="toolbar"><div className="search"><Search /><label className="sr-only" htmlFor="tp-q">搜尋模板</label><input id="tp-q" className="input input-sm" placeholder="搜尋模板名稱（可以含括號等符號）" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
-        <div className="table-wrap"><table className="table t-tpl">
-          <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.map((i) => i.id) : [])} /></th><th>名稱</th><th>狀態</th><th>建立者</th><th>更新</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
+        <div className="table-wrap"><table className="table as-list">
+          <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.map((i) => i.id) : [])} /></th><th className="cell-main">名稱</th><th className="cell-sub">狀態</th><th className="hide-sm">建立者</th><th className="hide-sm">更新</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
           <tbody>
             {loading && !data ? <SkeletonRows cols={6} /> : items.map((t) => (
               <tr key={t.id} className={sel.includes(t.id) ? 'is-selected' : ''}>
                 <td className="col-check"><input type="checkbox" aria-label={`選取「${t.name}」`} checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} /></td>
-                <td style={{ minWidth: 240 }}><div className="title-cell">{mineOk(t) ? <Link to={`/panel/templates/${t.id}`}>{t.name}</Link> : t.name}</div>{t.description && <div className="sub">{t.description}</div>}</td>
-                <td><span className={`badge ${t.status === 'active' ? 'ok' : ''}`}>{t.status === 'active' ? '啟用' : '停用'}</span></td>
-                <td className="muted">{t.author || '—'}</td>
-                <td className="muted num">{ago(t.updatedAt)}</td>
+                <td className="cell-main"><div className="title-cell">{mineOk(t) ? <Link to={`/panel/templates/${t.id}`}>{t.name}</Link> : t.name}</div>{t.description && <div className="sub">{t.description}</div>}</td>
+                <td className="cell-sub"><span className={`badge ${t.status === 'active' ? 'ok' : ''}`}>{t.status === 'active' ? '啟用' : '停用'}</span></td>
+                <td className="muted hide-sm">{t.author || '—'}</td>
+                <td className="muted num hide-sm">{ago(t.updatedAt)}</td>
                 <td className="col-actions"><div className="row-actions">
                   {mineOk(t) && <Link className="btn btn-ghost btn-sm" to={`/panel/templates/${t.id}`}><PenLine /><span>編輯</span></Link>}
                   <Button size="sm" variant="ghost" icon={<Eye />} aria-label="預覽" onClick={() => setPreview(t)} />

@@ -1,10 +1,12 @@
 import { wfetch } from '../lib/api'
 // 前台：主站台與子站台（/t/站台代號）共用。頁首頁尾、頁面、文章、分類列表、搜尋
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { fontHref, themeVars, type ThemeSettings } from '@zz/shared'
 import { useSession } from '../lib/session'
-import { load, prime } from '../lib/prime'
+import { load, primeOnce } from '../lib/prime'
+import { makeRoom } from '../lib/makeRoom'
+import { barOn } from './barPref'
 import { getJson, hydrate, initMotion } from './widgets'
 import { dateFmt, dict } from './i18n'
 import './site.css'
@@ -72,6 +74,7 @@ export function Shell({ site, children, banner }: { site: SiteInfo; children: Re
     if (!site.backToTop) return
     const s = () => setTop(scrollY > 600); addEventListener('scroll', s, { passive: true }); return () => removeEventListener('scroll', s)
   }, [site.backToTop])
+  useEffect(() => makeRoom('.zz-totop'), []) // 不壓到頁尾的字和按鈕
   return (
     <div className="zz-site" style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
       <ThemeStyles site={site} />
@@ -148,6 +151,7 @@ export function PageView({ site, preview }: { site: SiteInfo; preview?: Content 
   const { data, setData, status } = useContent(`/api/pub/${site.code}/page${slug ? `?slug=${encodeURIComponent(slug)}` : ''}`)
   const c = preview ?? data
   useEffect(() => { if (c) { setMeta(slug || preview ? c.seo.title : '', site, c.seo.description); if (!preview) countView(site, c.id) } }, [c, site, slug, preview])
+  useViewing('page', c?.id)
   if (!preview && status === 'missing') return <NotFound site={site} />
   if (!c) return <div style={{ minHeight: '60vh' }} />
   if (c.locked) return <Locked site={site} c={c} onOpen={setData} />
@@ -163,6 +167,7 @@ export function PostView({ site, preview }: { site: SiteInfo; preview?: Content 
   const { data, setData, status } = useContent(`/api/pub/${site.code}/post/${id}`)
   const c = preview ?? data
   useEffect(() => { if (c) { setMeta(c.seo.title, site, c.seo.description); if (!preview) countView(site, c.id) } }, [c, site, preview])
+  useViewing('post', c?.id)
   if (!preview && status === 'missing') return <NotFound site={site} />
   if (!c) return <div style={{ minHeight: '60vh' }} />
   if (c.locked) return <Locked site={site} c={c} onOpen={setData} />
@@ -242,24 +247,38 @@ function NotFound({ site }: { site: SiteInfo }) {
   return <div className="zz-container zz-section" style={{ textAlign: 'center', minHeight: '50vh' }}><h1>{t.notFound}</h1><p style={{ color: 'var(--zz-muted)' }}>{t.notFoundDesc}</p><div className="zz-btns zz-center"><Link className="zz-btn zz-btn-primary" to={`${site.base}/`}>{t.home}</Link><Link className="zz-btn zz-btn-outline" to={`${site.base}/search`}>{t.searchSite}</Link></div></div>
 }
 
-let opened = false
+/* ------------------------------------------------------------ 登入後看網站：最上面的工具列（換站台、回後台、編輯這一頁） */
+const AdminBar = lazy(() => import('./AdminBar'))
+export interface Viewing { kind: 'page' | 'post'; id: number }
+/** 頁面、文章讀到內容後告訴工具列「現在看的是哪一篇」 */
+const ViewingCtx = createContext<(v: Viewing | null) => void>(() => {})
+function useViewing(kind: Viewing['kind'], id?: number) {
+  const tell = useContext(ViewingCtx)
+  useEffect(() => { if (!id) return; tell({ kind, id }); return () => tell(null) }, [tell, kind, id])
+}
+
 /** 第一次進站要先建立示範環境（session），再讀前台資料 */
 export default function SiteApp() {
   const { site: code = 'main' } = useParams()
   const { ready } = useSession()
   const loc = useLocation()
   if (!ready) return null
-  if (!opened) { opened = true; prime(loc.pathname) } // 第一次進站：示範環境剛建好，站台與頁面內容一起要
+  primeOnce(loc.pathname)
   return <SiteRoutes key={code} code={code} path={loc.pathname} />
 }
 function SiteRoutes({ code }: { code: string; path: string }) {
   const { site, err } = useSite(code)
   const loc = useLocation()
+  const { me } = useSession()
+  const [viewing, setViewing] = useState<Viewing | null>(null)
+  // 只有管得到這個站台的人才看得到工具列
+  const bar = !!me && !me.mustChange && barOn() && (me.site.code === code || me.sites.some((s) => s.code === code))
   useEffect(() => { if (!loc.hash) scrollTo(0, 0) }, [loc.pathname, loc.hash])
   if (err) return <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', fontFamily: 'system-ui', padding: 24, textAlign: 'center' }}><div><h1 style={{ fontSize: 22 }}>{err}</h1><p><a href="/">回到首頁</a></p></div></div>
   if (!site) return null
   return (
-    <Shell site={site}>
+    <ViewingCtx.Provider value={setViewing}>
+    <Shell site={site} banner={bar && <Suspense fallback={<div className="zz-bar-space" />}><AdminBar code={code} viewing={viewing} /></Suspense>}>
       <Routes>
         <Route index element={<PageView site={site} />} />
         <Route path="post/:id" element={<PostView site={site} />} />
@@ -269,5 +288,6 @@ function SiteRoutes({ code }: { code: string; path: string }) {
         <Route path="*" element={<NotFound site={site} />} />
       </Routes>
     </Shell>
+    </ViewingCtx.Provider>
   )
 }

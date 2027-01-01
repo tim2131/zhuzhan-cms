@@ -1,6 +1,6 @@
 import type { ContentStatus, Role, ThemeSettings } from '@zz/shared'
 
-export interface SiteBrief { id: number; code: string; name: string; isMain: boolean; status?: string }
+export interface SiteBrief { id: number; code: string; name: string; isMain: boolean; status?: string; /** 等你審核的篇數 */ pending?: number }
 export interface Me {
   id: number; account: string; name: string; email: string; role: Role; roleLabel: string; mustChange: boolean; perms: string[]
   site: SiteBrief & { homePageId: number | null; theme: ThemeSettings }; homeSiteId: number; sites: SiteBrief[]; idleMinutes: number; pendingReviews: number

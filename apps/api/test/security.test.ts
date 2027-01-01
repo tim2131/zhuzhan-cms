@@ -126,6 +126,9 @@ describe('越權存取（不同訪客、不同站台）', () => {
     await login(e2, 'editor')
     expect((await e2.agent.get(`/api/panel/contents/${hallPost}`)).status).toBe(404)
     expect((await send(e2, 'post', '/api/auth/switch-site', { siteId: hall.id })).status).toBe(403)
+    // 用標頭指定別的站台一樣進不去
+    expect((await e2.agent.get(`/api/panel/contents/${hallPost}`).set('x-site', 'hall')).status).toBe(409)
+    expect((await e2.agent.get('/api/auth/me').set('x-site', 'hall')).body.site.code).toBe('main')
     const w = { ...ed, agent: request.agent(app) }
     const s2 = await w.agent.get('/api/session').set('Cookie', `zz_sbx=${c.sbx}`)
     w.agent.jar.setCookie(`zz_sbx=${c.sbx}`)

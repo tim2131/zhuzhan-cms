@@ -10,6 +10,7 @@ import { api, ApiError } from '../../lib/api'
 import { useSession } from '../../lib/session'
 import type { AiCatalog, Body, ContentDetail, Media, Term } from '../../lib/types'
 import { Button, DialogHead, Field, Menu, Modal, StatusBadge, useUI } from '../../ui/ui'
+import { SiteMark } from '../brand'
 import MediaPicker from '../shared/MediaPicker'
 import RenderFrame from '../../site/RenderFrame'
 import { runChecks, type Check as Chk } from './checks'
@@ -293,6 +294,7 @@ export default function EditorPage({ kind }: { kind: Kind }) {
     <div className={`ed${panes ? ` show-${panes}` : ''}${aiOpen ? ' has-ai' : ''}`}>
       <header className="ed-top">
         <Button icon={<ArrowLeft />} aria-label="回到列表" onClick={() => leaveTo(listUrl)} />
+        {!!me && me.sites.length > 1 && <span className="ed-site hide-sm" title={`目前站台：${me.site.name}`}><SiteMark code={me.site.code} size={24} /><span className="hide-md">{me.site.name}</span></span>}
         <Button className="mobile-only" icon={<PanelLeft />} aria-label="元件面板" onClick={() => setPanes(panes === 'left' ? '' : 'left')} />
         <label className="sr-only" htmlFor="ed-title">{isTpl ? '名稱' : '標題'}</label>
         <input id="ed-title" className="ed-title" value={doc?.title ?? ''} onChange={(e) => setDocDirty({ title: e.target.value })} placeholder={isTpl ? '模板名稱' : '標題'} disabled={!canEdit || !!part} />

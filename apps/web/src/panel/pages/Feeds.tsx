@@ -31,13 +31,13 @@ export default function Feeds({ type }: { type: 'banner' | 'marquee' }) {
         <div><h1>{L}</h1><p className="desc">{type === 'banner' ? '首頁或頁面上方的輪播大圖。一組橫幅可以有多張，各自設定連結與上下架日期。' : '一行一行輪流跑的公告文字，滑過或按「暫停」會停下來。'}建立後在編輯器放進「{type === 'banner' ? '輪播橫幅' : '跑馬燈'}」元件並選擇這一組。</p></div>
         <div className="actions"><Button variant="primary" icon={<Plus />} onClick={() => setCreating(true)}>新增{L}</Button></div>
       </div>
-      <div className="card"><div className="table-wrap"><table className="table t-nav">
-        <thead><tr><th>名稱</th><th>狀態</th><th>{type === 'banner' ? '張數' : '則數'}</th><th>使用位置</th><th>建立</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
+      <div className="card"><div className="table-wrap"><table className="table as-list">
+        <thead><tr><th className="cell-main">名稱</th><th className="cell-sub">狀態</th><th className="hide-sm">{type === 'banner' ? '張數' : '則數'}</th><th className="hide-sm">使用位置</th><th className="hide-sm">建立</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
         <tbody>{loading && !data ? <SkeletonRows cols={6} rows={2} /> : data?.items.map((f) => (
           <tr key={f.id}>
-            <td className="title-cell"><Link to={`${base}/${f.id}`}>{f.title}</Link></td>
-            <td><span className={`badge ${f.status === 'active' ? 'ok' : ''}`}>{f.status === 'active' ? '啟用' : '停用'}</span></td>
-            <td className="num">{f.items}</td><td className="muted">{f.usedIn.join('、') || <span className="faint">沒有使用</span>}</td><td className="muted num">{ago(f.createdAt)}</td>
+            <td className="title-cell cell-main"><Link to={`${base}/${f.id}`}>{f.title}</Link></td>
+            <td className="cell-sub"><span className={`badge ${f.status === 'active' ? 'ok' : ''}`}>{f.status === 'active' ? '啟用' : '停用'}</span></td>
+            <td className="num hide-sm">{f.items}</td><td className="muted hide-sm">{f.usedIn.join('、') || <span className="faint">沒有使用</span>}</td><td className="muted num hide-sm">{ago(f.createdAt)}</td>
             <td className="col-actions"><div className="row-actions"><Link className="btn btn-ghost btn-sm" to={`${base}/${f.id}`}><PenLine /><span>編輯</span></Link><Button size="sm" variant="ghost" icon={<Trash2 />} aria-label={`刪除「${f.title}」`} onClick={() => del(f)} /></div></td>
           </tr>
         ))}</tbody>

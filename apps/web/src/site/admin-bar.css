@@ -1,0 +1,30 @@
+/* 前台工具列（shadow root 裡）。用固定的深色底，和每個站台的配色分得開；顏色沿用編輯器的深色變數 */
+:host { all: initial; display: block; }
+@media print { :host { display: none; } }
+.bar { display: flex; align-items: stretch; gap: 2px; height: 42px; padding: 0 10px; background: var(--editor-chrome); color: var(--editor-ink); font: 500 13.5px/1 var(--font); -webkit-font-smoothing: antialiased; }
+.it { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 0 11px; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; transition: background var(--dur); }
+a.it:hover, button.it:hover, .it[aria-expanded='true'] { background: var(--editor-chrome-2); }
+.it:focus-visible { outline: 2px solid var(--c-white); outline-offset: -3px; }
+.it > svg { width: 17px; height: 17px; flex: none; color: var(--editor-muted); }
+.site { gap: 9px; max-width: 280px; margin-right: 4px; border-right: 1px solid var(--editor-line); flex: 0 1 auto; min-width: 0; }
+span.site { cursor: default; }
+.site b { font-weight: 600; line-height: 1.5; overflow: hidden; text-overflow: ellipsis; }
+.bar > .it .site-mark { border-radius: 6px; }
+.gap { flex: 1; }
+.wait i { min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; display: grid; place-items: center; border-radius: 99px; background: var(--c-orange-308); color: var(--editor-chrome); font-style: normal; font-size: 12px; font-weight: 700; }
+.who { color: var(--editor-muted); }
+
+/* 平板以下：名字收起來 */
+@media (max-width: 860px) { .who { display: none; } }
+/* 手機：按鈕只留圖示，高度好按；站台名稱太長就省略 */
+@media (max-width: 640px) {
+  .bar { height: 48px; gap: 0; padding: 0 4px 0 6px; }
+  .site { flex: 1 1 auto; max-width: none; padding: 0 8px; margin-right: 2px; }
+  .site > svg { margin-left: auto; }
+  .bar > .it:not(.site) { width: 46px; padding: 0; justify-content: center; }
+  .bar > .it:not(.site) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .it > svg { width: 20px; height: 20px; color: var(--editor-ink); }
+  .site > svg { width: 17px; height: 17px; }
+  .gap { display: none; }
+  .bar > .wait:not(.site) { width: 40px; }
+}

@@ -42,8 +42,12 @@ final class Auth
         return time() - J::ts($u['password_changed_at']) > $p['maxAgeDays'] * 86400;
     }
 
-    /** 有登入就帶出使用者、目前站台與權限，沒有也不擋 */
-    public static function load(?string $token): void
+    /**
+     * 有登入就帶出使用者、目前站台與權限，沒有也不擋。
+     * $want：這個分頁正在管理的站台代號（X-Site 標頭）。每個分頁各自記自己的站台，同時開兩個分頁管兩個站台不會互相影響；
+     * 沒帶就用登入憑證裡的（最後一次切換到的站台）。
+     */
+    public static function load(?string $token, ?string $want = null): void
     {
         $ctx = Ctx::get();
         if (!$token || !$ctx->sandbox) return;
@@ -53,16 +57,23 @@ final class Auth
         $u = Db::one('SELECT * FROM users WHERE id = ? AND sandbox_id = ?', [(int) ($c['sub'] ?? 0), $ctx->sandbox['id']]);
         if (!$u || (int) $u['token_version'] !== (int) ($c['ver'] ?? -1) || self::accountProblem($u)) { self::clear(); return; }
         $home = Site::get($ctx->sandbox['id'], (int) $u['site_id']);
-        $site = (int) ($c['site'] ?? 0) === ($home['id'] ?? null) ? $home : Site::get($ctx->sandbox['id'], (int) ($c['site'] ?? 0));
+        if (!$home) return;
         // 只有主站台的最高管理者、救援帳號可以進其他站台
-        if (!$site || ($site['id'] !== ($home['id'] ?? null) && !(($home['isMain'] ?? false) && in_array($u['role'], ['super', 'rescue'], true)))) $site = $home;
-        if (!$site || !$home) return;
+        $roams = $home['isMain'] && in_array($u['role'], ['super', 'rescue'], true);
+        $reach = fn (?array $s) => $s && ($s['id'] === $home['id'] || $roams) ? $s : null;
+        $saved = (int) ($c['site'] ?? 0) === $home['id'] ? $home : ($reach(Site::get($ctx->sandbox['id'], (int) ($c['site'] ?? 0))) ?? $home);
+        $site = $saved;
+        if ($want !== null && $want !== $saved['code']) {
+            $site = $reach(Site::get($ctx->sandbox['id'], null, $want)) ?? $saved;
+            // 站台剛被刪除、或換了帳號：不能默默改到別的站台，由 Need 擋下並請前端重新確認
+            $ctx->siteGone = $site['code'] !== $want;
+        }
         $ctx->user = ['id' => (int) $u['id'], 'account' => $u['account'], 'name' => $u['name'], 'email' => $u['email'], 'role' => $u['role'], 'homeSiteId' => $home['id'], 'mustChange' => self::mustChange($u, $home['settings']['users'])];
         $ctx->site = $site;
         $ctx->perms = array_fill_keys(Shared::rolePerms($u['role'], $site['settings']['permissions'] ?? null, $site['isMain']), true);
         // 滑動期限：超過 1 分鐘就換發，並記錄最後活動時間
         if (time() - (int) ($c['iat'] ?? 0) > 60) {
-            self::issue($ctx->user['id'], (int) $c['ver'], $ctx->sandbox['id'], $site['id'], (int) $home['settings']['users']['login']['idleLogoutMinutes']);
+            self::issue($ctx->user['id'], (int) $c['ver'], $ctx->sandbox['id'], $saved['id'], (int) $home['settings']['users']['login']['idleLogoutMinutes']);
             Db::exec('UPDATE users SET last_active_at = ? WHERE id = ?', [J::now(), $ctx->user['id']]);
         }
     }

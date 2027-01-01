@@ -38,16 +38,16 @@ export default function Terms() {
       <div className="card">
         <div className="tabs" role="tablist" style={{ padding: '0 10px' }}>{(Object.keys(LABEL) as Tax[]).map((t) => <button key={t} role="tab" className="tab" aria-selected={tax === t} onClick={() => { setTax(t); setSel([]); setQ('') }}>{LABEL[t]}</button>)}</div>
         <div className="toolbar"><div className="search"><Search /><label className="sr-only" htmlFor="tm-q">搜尋</label><input id="tm-q" className="input input-sm" placeholder="搜尋名稱或代稱" value={q} onChange={(e) => setQ(e.target.value)} /></div></div>
-        <div className="table-wrap"><table className="table t-terms">
-          <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.filter((i) => !i.locked).every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.filter((i) => !i.locked).map((i) => i.id) : [])} /></th><th>名稱</th><th>代稱</th><th>說明</th><th style={{ textAlign: 'right' }}>數量</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
+        <div className="table-wrap"><table className="table as-list">
+          <thead><tr><th className="col-check"><input type="checkbox" aria-label="全選" checked={!!items.length && items.filter((i) => !i.locked).every((i) => sel.includes(i.id))} onChange={(e) => setSel(e.target.checked ? items.filter((i) => !i.locked).map((i) => i.id) : [])} /></th><th className="cell-main">名稱</th><th className="hide-sm">代稱</th><th className="hide-sm">說明</th><th className="cell-sub" style={{ textAlign: 'right' }}>數量</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
           <tbody>
             {loading && !data ? <SkeletonRows cols={6} /> : items.map((t) => (
               <tr key={t.id} className={sel.includes(t.id) ? 'is-selected' : ''}>
                 <td className="col-check">{t.locked ? <Lock size={14} className="faint" aria-label="系統保留，不能刪除" /> : <input type="checkbox" aria-label={`選取「${t.name}」`} checked={sel.includes(t.id)} onChange={(e) => setSel(e.target.checked ? [...sel, t.id] : sel.filter((x) => x !== t.id))} />}</td>
-                <td className="title-cell">{t.name}{t.locked ? <span className="badge no-dot" style={{ marginLeft: 8, height: 20 }} title={t.lockReason ?? ''}>系統保留</span> : null}</td>
-                <td className="mono muted">{t.slug}</td>
-                <td className="muted" style={{ maxWidth: 320 }}><span className="truncate" style={{ display: 'block' }}>{t.description || '—'}</span></td>
-                <td style={{ textAlign: 'right' }} className="num"><Link to={listUrl(t)}>{t.count}</Link></td>
+                <td className="title-cell cell-main">{t.name}{t.locked ? <span className="badge no-dot" style={{ marginLeft: 8, height: 20 }} title={t.lockReason ?? ''}>系統保留</span> : null}</td>
+                <td className="mono muted hide-sm">{t.slug}</td>
+                <td className="muted hide-sm" style={{ maxWidth: 320 }}><span className="truncate" style={{ display: 'block' }}>{t.description || '—'}</span></td>
+                <td style={{ textAlign: 'right' }} className="num cell-sub"><Link to={listUrl(t)}>{t.count}<span className="only-sm"> 筆內容</span></Link></td>
                 <td className="col-actions"><div className="row-actions">
                   <Button size="sm" variant="ghost" icon={<PenLine />} onClick={() => setEdit(t)}>編輯</Button>
                   {!t.locked && <Button size="sm" variant="ghost" icon={<Trash2 />} aria-label={`刪除「${t.name}」`} onClick={() => del([t.id])} />}

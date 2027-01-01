@@ -1,6 +1,7 @@
-import { lazy, Suspense, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { SessionProvider, useSession } from './lib/session'
+import { setTabSite } from './lib/site'
 import { UIProvider } from './ui/ui'
 import WakeScreen from './ui/WakeScreen'
 import PanelLayout from './panel/Layout'
@@ -33,11 +34,24 @@ const Preview = lazy(() => import('./site/Preview'))
 
 function Loading() { return <div style={{ minHeight: '50vh', display: 'grid', placeItems: 'center' }}><span className="skeleton" style={{ width: 120 }} /></div> }
 
-/** 後台：沒登入導到登入頁（記住原本的網址）；需要改密碼時只能到個人專區 */
+/** 後台：沒登入導到登入頁（記住原本的網址）；需要改密碼時只能到個人專區；網址帶 ?site=代號 就先換到那個站台 */
 function Guard({ children }: { children: ReactNode }) {
-  const { ready, me } = useSession()
+  const { ready, me, refresh } = useSession()
   const loc = useLocation()
-  if (!ready) return <Loading />
+  const nav = useNavigate()
+  const sp = new URLSearchParams(loc.search)
+  const want = sp.get('site')
+  useEffect(() => {
+    if (!me || !want) return
+    sp.delete('site')
+    const clean = { pathname: loc.pathname, search: sp.toString(), hash: loc.hash }
+    const go = async () => {
+      if (want !== me.site.code && me.sites.some((s) => s.code === want)) { setTabSite(want); await refresh() }
+      nav(clean, { replace: true })
+    }
+    void go()
+  }, [me, want]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!ready || (me && want)) return <Loading />
   if (!me) return <Navigate to={`/panel/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
   if (me.mustChange && loc.pathname !== '/panel/profile') return <Navigate to="/panel/profile?force=1" replace />
   return <>{children}</>

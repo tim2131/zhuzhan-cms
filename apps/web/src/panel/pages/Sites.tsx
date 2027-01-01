@@ -1,5 +1,5 @@
 // 多站台管理：新增站台（救援帳號密碼只顯示一次）、編輯、停用、刪除（要再輸入密碼）
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Copy, ExternalLink, LogIn, Network, PenLine, Plus, Trash2 } from 'lucide-react'
 import { api, ApiError } from '../../lib/api'
 import { useErrors, useLoad } from '../../lib/hooks'
@@ -7,37 +7,39 @@ import { useSession } from '../../lib/session'
 import { ago, Button, DialogHead, Empty, Field, FormErrors, invalid, Modal, Switch, useUI } from '../../ui/ui'
 import { SiteMark } from '../brand'
 import { useCrumbs } from '../Layout'
-import { useNavigate } from 'react-router'
+import { useSearchParams } from 'react-router'
+import { useSwitchSite } from '../sites/useSwitchSite'
 
 interface S { id: number; code: string; name: string; isMain: boolean; status: string; ownerEmail: string; users: number; contents: number; url: string; createdAt: string }
 
 export default function Sites() {
   useCrumbs([{ label: '多站台' }])
   const ui = useUI()
-  const nav = useNavigate()
-  const { refresh } = useSession()
+  const switchSite = useSwitchSite()
+  const [sp, setSp] = useSearchParams()
+  const { me, refresh } = useSession()
   const { data, reload } = useLoad(() => api.get<{ items: S[] }>('/panel/sites'), [])
   const [edit, setEdit] = useState<S | 'new' | null>(null)
   const [del, setDel] = useState<S | null>(null)
   const [secret, setSecret] = useState<{ site: string; email: string; password: string } | null>(null)
-  const enter = async (s: S) => { try { const r = await api.post<{ message: string }>('/auth/switch-site', { siteId: s.id }); await refresh(); ui.ok(r.message); nav('/panel') } catch (e) { ui.fail(e) } }
+  useEffect(() => { if (sp.get('new')) { setEdit('new'); setSp({}, { replace: true }) } }, [sp, setSp])
   return (
     <>
       <div className="page-head">
         <div><h1>多站台</h1><p className="desc">一個後台管理好幾個網站。每個子站台有自己的帳號、內容與樣式；網址是 /t/站台代號。</p></div>
         <div className="actions"><Button variant="primary" icon={<Plus />} onClick={() => setEdit('new')}>新增站台</Button></div>
       </div>
-      <div className="card"><div className="table-wrap"><table className="table t-sites">
-        <thead><tr><th>站台</th><th>網址</th><th>狀態</th><th style={{ textAlign: 'right' }}>帳號</th><th style={{ textAlign: 'right' }}>內容</th><th>負責人</th><th>建立</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
+      <div className="card"><div className="table-wrap"><table className="table as-list t-sites">
+        <thead><tr><th className="cell-main">站台</th><th className="hide-sm">網址</th><th className="cell-sub">狀態</th><th className="hide-sm" style={{ textAlign: 'right' }}>帳號</th><th className="hide-sm" style={{ textAlign: 'right' }}>內容</th><th className="hide-sm">負責人</th><th className="hide-sm">建立</th><th className="col-actions"><span className="sr-only">操作</span></th></tr></thead>
         <tbody>{data?.items.map((s) => (
           <tr key={s.id}>
-            <td><div className="row"><SiteMark code={s.code} /><div><div className="title-cell">{s.name}</div><div className="sub">{s.isMain ? '主站台' : `代號 ${s.code}`}</div></div></div></td>
-            <td><a href={s.url} target="_blank" rel="noopener" className="mono" style={{ fontSize: 13 }}>{s.url}<ExternalLink size={12} style={{ marginLeft: 4 }} /></a></td>
-            <td><span className={`badge ${s.status === 'active' ? 'ok' : ''}`}>{s.status === 'active' ? '啟用' : '停用'}</span></td>
-            <td className="num" style={{ textAlign: 'right' }}>{s.users}</td><td className="num" style={{ textAlign: 'right' }}>{s.contents}</td>
-            <td className="muted" style={{ fontSize: 13 }}>{s.ownerEmail}</td><td className="muted num">{ago(s.createdAt)}</td>
+            <td className="cell-main"><div className="row"><SiteMark code={s.code} /><div><div className="title-cell">{s.name}</div><div className="sub">{s.isMain ? '主站台' : `代號 ${s.code}`}</div></div></div></td>
+            <td className="hide-sm"><a href={s.url} target="_blank" rel="noopener" className="mono" style={{ fontSize: 13 }}>{s.url}<ExternalLink size={12} style={{ marginLeft: 4 }} /></a></td>
+            <td className="cell-sub"><span className={`badge ${s.status === 'active' ? 'ok' : ''}`}>{s.status === 'active' ? '啟用' : '停用'}</span></td>
+            <td className="num hide-sm" style={{ textAlign: 'right' }}>{s.users}</td><td className="num hide-sm" style={{ textAlign: 'right' }}>{s.contents}</td>
+            <td className="muted hide-sm" style={{ fontSize: 13 }}>{s.ownerEmail}</td><td className="muted num hide-sm">{ago(s.createdAt)}</td>
             <td className="col-actions"><div className="row-actions">
-              <Button size="sm" variant="ghost" icon={<LogIn />} onClick={() => enter(s)}>進入管理</Button>
+              <Button size="sm" variant="ghost" icon={<LogIn />} disabled={s.id === me?.site.id} onClick={() => void switchSite(s, '/panel')}>{s.id === me?.site.id ? '目前的站台' : '進入管理'}</Button>
               <Button size="sm" variant="ghost" icon={<PenLine />} aria-label={`編輯「${s.name}」`} onClick={() => setEdit(s)} />
               {!s.isMain && <Button size="sm" variant="ghost" icon={<Trash2 />} aria-label={`刪除「${s.name}」`} onClick={() => setDel(s)} />}
             </div></td>

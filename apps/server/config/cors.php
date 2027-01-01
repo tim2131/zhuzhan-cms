@@ -5,7 +5,7 @@ return [
     'allowed_methods' => ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     'allowed_origins' => config('zz.cors_origins', []) ?: array_values(array_filter(array_map(fn ($s) => rtrim(trim($s), '/'), explode(',', (string) env('CORS_ORIGINS', 'http://localhost:5173'))))),
     'allowed_origins_patterns' => [],
-    'allowed_headers' => ['Content-Type', 'X-CSRF-Token', 'X-Panel-Path', 'X-Filename', 'X-Replace-Id', 'X-Category-Id', 'X-Alt'],
+    'allowed_headers' => ['Content-Type', 'X-CSRF-Token', 'X-Panel-Path', 'X-Site', 'X-Filename', 'X-Replace-Id', 'X-Category-Id', 'X-Alt'],
     'exposed_headers' => ['X-Request-Id', 'Content-Disposition'],
     'max_age' => 600,
     'supports_credentials' => true,

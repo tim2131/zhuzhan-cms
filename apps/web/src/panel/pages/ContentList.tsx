@@ -29,7 +29,9 @@ export default function ContentList({ kind }: { kind: Kind }) {
   const [mine, setMine] = useState(false)
   const [sort, setSort] = useRemembered(`sort:${kind}`, 'date:desc')
   const [sel, setSel] = useState<number[]>([])
-  const [creating, setCreating] = useState<null | 'post' | 'page' | 'link'>(sp.get('new') ? kind : null)
+  const [creating, setCreating] = useState<null | 'post' | 'page' | 'link'>(null)
+  // 網址帶 ?new=1（儀表板、站台清單的「寫文章」）：打開新增視窗，並把參數拿掉，重新整理才不會又跳出來
+  useEffect(() => { if (sp.get('new')) { setCreating(kind); setSp({}, { replace: true }) } }, [sp, kind, setSp])
   const [sortKey, dir] = sort.split(':')
   useEffect(() => { setPage(1); setSel([]) }, [status, dq, category, mine, sort, kind])
   const { data, loading, reload } = useLoad(() => api.get<{ items: ListItem[]; total: number; page: number; per: number; counts: Record<string, number>; mineOnly: boolean }>('/panel/contents', { kind, status, q: dq, page, category, tag, mine: mine ? 1 : undefined, sort: sortKey, dir }), [kind, status, dq, page, category, tag, mine, sort])
@@ -84,7 +86,7 @@ export default function ContentList({ kind }: { kind: Kind }) {
           )}
           {can('content.others') && <label className="check" style={{ fontSize: 13 }}><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />只看我的</label>}
           <span className="spacer" />
-          <ArrowDownUp size={15} className="faint" aria-hidden />
+          <ArrowDownUp size={15} className="faint desktop-only" aria-hidden />
           <label className="sr-only" htmlFor="cl-sort">排序</label>
           <select id="cl-sort" className="select input-sm" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="date:desc">日期：新到舊</option><option value="date:asc">日期：舊到新</option><option value="updated:desc">最近修改</option><option value="title:asc">標題</option>{kind === 'post' && <option value="views:desc">瀏覽次數</option>}
@@ -93,16 +95,16 @@ export default function ContentList({ kind }: { kind: Kind }) {
         </div>
         {inTrash && <div className="notice" style={{ margin: 14, marginBottom: 0 }}><RotateCcw />回收桶裡的{L}前台看不到，30 天內可以還原，超過會自動永久刪除。</div>}
         <div className="table-wrap">
-          <table className="table">
+          <table className="table as-list">
             <thead><tr>
               <th className="col-check"><input type="checkbox" aria-label="全選這一頁" checked={allSel} onChange={(e) => setSel(e.target.checked ? items.map((i) => i.id) : [])} /></th>
-              <th>標題</th><th>狀態</th>{kind === 'post' && <th className="hide-sm">分類</th>}<th className="hide-sm">作者</th><th className="hide-sm">{inTrash ? '刪除時間' : '更新'}</th>{kind === 'post' && !inTrash && <th className="hide-sm" style={{ textAlign: 'right' }}>瀏覽</th>}<th className="col-actions"><span className="sr-only">操作</span></th>
+              <th className="cell-main">標題</th><th className="cell-sub">狀態</th>{kind === 'post' && <th className="hide-sm">分類</th>}<th className="hide-sm">作者</th><th className="hide-sm">{inTrash ? '刪除時間' : '更新'}</th>{kind === 'post' && !inTrash && <th className="hide-sm" style={{ textAlign: 'right' }}>瀏覽</th>}<th className="col-actions"><span className="sr-only">操作</span></th>
             </tr></thead>
             <tbody>
               {loading && !data ? <SkeletonRows cols={kind === 'post' ? 8 : 6} /> : items.map((i) => (
                 <tr key={i.id} className={sel.includes(i.id) ? 'is-selected' : ''}>
                   <td className="col-check"><input type="checkbox" aria-label={`選取「${i.title}」`} checked={sel.includes(i.id)} onChange={(e) => setSel(e.target.checked ? [...sel, i.id] : sel.filter((x) => x !== i.id))} /></td>
-                  <td className="title-td" style={{ minWidth: 260 }}>
+                  <td className="title-td cell-main">
                     <div className="title-cell row" style={{ gap: 6 }}>
                       {i.isHome && <Home size={14} aria-label="網站首頁" style={{ color: 'var(--brand)', flex: 'none' }} />}
                       {i.kind === 'link' && <Link2 size={14} aria-label="外部連結" className="faint" style={{ flex: 'none' }} />}
@@ -114,7 +116,7 @@ export default function ContentList({ kind }: { kind: Kind }) {
                     </div>
                     {i.status === 'rejected' && i.rejectReason && <div className="sub" style={{ color: 'var(--danger)' }}>退回原因：{i.rejectReason}</div>}
                   </td>
-                  <td><StatusBadge status={i.status} /></td>
+                  <td className="cell-sub"><StatusBadge status={i.status} /></td>
                   {kind === 'post' && <td className="muted hide-sm">{i.category?.name ?? '—'}</td>}
                   <td className="muted hide-sm" style={{ whiteSpace: 'nowrap' }}>{i.author.name || '—'}</td>
                   <td className="muted num hide-sm" style={{ whiteSpace: 'nowrap' }} title={i.updatedAt ?? ''}>{ago(inTrash ? i.deletedAt : i.updatedAt)}</td>

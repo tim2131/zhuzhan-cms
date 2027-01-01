@@ -50,10 +50,19 @@ export async function loadUser(req: Request, res: Response, next: NextFunction) 
     return next()
   }
   const home = await getSite(pool, req.sandbox.id, { id: u.site_id as number })
-  let site = c.site === home?.id ? home : await getSite(pool, req.sandbox.id, { id: c.site })
+  if (!home) return next()
   // 只有主站台的最高管理者、救援帳號可以進其他站台
-  if (!site || (site.id !== home?.id && !(home?.isMain && ['super', 'rescue'].includes(u.role as string)))) site = home
-  if (!site || !home) return next()
+  const roams = home.isMain && ['super', 'rescue'].includes(u.role as string)
+  const reach = (s: typeof home | null | undefined) => (s && (s.id === home.id || roams) ? s : null)
+  const saved = c.site === home.id ? home : reach(await getSite(pool, req.sandbox.id, { id: c.site })) ?? home
+  let site = saved
+  // 這個分頁正在管理的站台（X-Site 標頭，站台代號）：同時開兩個分頁管兩個站台不會互相影響；沒帶就用最後一次切換到的站台
+  const want = req.get('x-site')
+  if (want && /^[a-z0-9-]{1,40}$/.test(want) && want !== saved.code) {
+    site = reach(await getSite(pool, req.sandbox.id, { code: want })) ?? saved
+    // 站台剛被刪除、或換了帳號：不能默默改到別的站台，由 requirePasswordOk 擋下並請前端重新確認
+    req.siteGone = site.code !== want
+  }
   const role = u.role as Role
   req.user = { id: u.id as number, account: u.account as string, name: u.name as string, email: u.email as string, role, homeSiteId: home.id, mustChange: mustChangePassword(u, home.settings.users) }
   // 進到別的站台時，用「最高管理者」身分操作該站台
@@ -61,7 +70,7 @@ export async function loadUser(req: Request, res: Response, next: NextFunction) 
   req.perms = rolePerms(role, site.settings.permissions, site.isMain)
   // 滑動期限：超過 1 分鐘就換發，並記錄最後活動時間
   if (Date.now() / 1000 - c.iat > 60) {
-    issueSession(res, { userId: req.user.id, ver: c.ver, sbx: req.sandbox.id, site: site.id, idleMinutes: home.settings.users.login.idleLogoutMinutes })
+    issueSession(res, { userId: req.user.id, ver: c.ver, sbx: req.sandbox.id, site: saved.id, idleMinutes: home.settings.users.login.idleLogoutMinutes })
     await exec(pool, 'UPDATE users SET last_active_at = ? WHERE id = ?', [new Date(), req.user.id])
   }
   next()
@@ -80,9 +89,10 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   next()
 }
 
-/** 需要強制改密碼時，除了改密碼、登出與讀取自己的資料，其他後台操作一律擋下 */
+/** 需要強制改密碼、或分頁指定的站台進不去時，除了改密碼、登出與讀取自己的資料，其他後台操作一律擋下 */
 export function requirePasswordOk(req: Request, _res: Response, next: NextFunction) {
   if (req.user?.mustChange) throw new HttpError(403, '請先變更密碼才能繼續使用', 'MUST_CHANGE_PASSWORD')
+  if (req.siteGone) throw new HttpError(409, '找不到你正在管理的站台（可能已經刪除，或換了登入帳號），已經幫你回到原本的站台', 'SITE_GONE')
   next()
 }
 

@@ -1,4 +1,6 @@
-// 與後端溝通：自動帶 CSRF 標頭、統一錯誤格式（所有欄位錯誤一次帶回）
+// 與後端溝通：自動帶 CSRF 標頭與目前的站台、統一錯誤格式（所有欄位錯誤一次帶回）
+import { siteHeader } from './site'
+
 let csrf = ''
 export const setCsrf = (t: string) => { csrf = t }
 /** 以 cookie 裡的值為準（同時開多個請求時，回應的先後順序不會造成不一致） */
@@ -16,7 +18,7 @@ export const qs = (q: Q = {}) => {
   return s ? `?${s}` : ''
 }
 
-/** 未登入、閒置過久時通知版面導回登入頁 */
+/** 未登入、閒置過久（401）或正在管理的站台不見了（SITE_GONE）時通知版面處理 */
 type Listener = (e: ApiError) => void
 const listeners = new Set<Listener>()
 export const onAuthError = (fn: Listener) => { listeners.add(fn); return () => { listeners.delete(fn) } }
@@ -71,7 +73,7 @@ async function req<T>(method: string, url: string, body?: unknown, headers: Reco
   const raw = body instanceof Blob || body instanceof ArrayBuffer
   const r = await send(method, `/api${url}`, {
     method, credentials: 'include',
-    headers: { ...(body !== undefined && !raw ? { 'content-type': 'application/json' } : {}), ...(method !== 'GET' ? { 'x-csrf-token': getCsrf(), 'x-panel-path': location.pathname } : {}), ...headers },
+    headers: { ...siteHeader(), ...(body !== undefined && !raw ? { 'content-type': 'application/json' } : {}), ...(method !== 'GET' ? { 'x-csrf-token': getCsrf(), 'x-panel-path': location.pathname } : {}), ...headers },
     body: body === undefined ? undefined : raw ? (body as BodyInit) : JSON.stringify(body),
   })
   const text = await r.text()
@@ -82,7 +84,7 @@ async function req<T>(method: string, url: string, body?: unknown, headers: Reco
     const fields = e.details && typeof e.details === 'object' && !Array.isArray(e.details) ? Object.fromEntries(Object.entries(e.details as Record<string, unknown>).filter(([, v]) => typeof v === 'string')) as Record<string, string> : {}
     const msg = r.status === 503 && !e.message ? '系統暫時無法使用，請稍後再試' : e.message ?? '連線發生問題，請稍後再試'
     const err = new ApiError(r.status, msg, e.code, fields, e.details ?? null)
-    if (r.status === 401 && url.startsWith('/panel')) listeners.forEach((fn) => fn(err))
+    if ((r.status === 401 || e.code === 'SITE_GONE') && url.startsWith('/panel')) listeners.forEach((fn) => fn(err))
     throw err
   }
   return data as T
@@ -97,7 +99,7 @@ export const api = {
 
 /** 下載（匯出 CSV）：用 fetch 帶 cookie，再交給瀏覽器存檔 */
 export async function download(url: string, fallbackName: string) {
-  const r = await fetch(`/api${url}`, { credentials: 'include' })
+  const r = await fetch(`/api${url}`, { credentials: 'include', headers: siteHeader() })
   if (!r.ok) throw new ApiError(r.status, '匯出失敗，請稍後再試')
   const cd = r.headers.get('content-disposition') ?? ''
   const name = decodeURIComponent(cd.match(/filename\*=UTF-8''([^;]+)/)?.[1] ?? fallbackName)

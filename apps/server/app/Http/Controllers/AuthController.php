@@ -37,14 +37,15 @@ class AuthController extends Controller
         $super = in_array($u['role'], ['super', 'rescue'], true);
         $home = Site::get($ctx->sbx(), $u['homeSiteId']);
         $canSwitch = ($home['isMain'] ?? false) && $super;
-        $sites = $canSwitch ? Db::q('SELECT id, code, name, is_main, status FROM sites WHERE sandbox_id = ? ORDER BY is_main DESC, id', [$ctx->sbx()]) : [];
+        // 站台清單帶上「等你審核」的篇數：不用一個一個切過去看
+        $sites = $canSwitch ? Db::q("SELECT s.id, s.code, s.name, s.is_main, s.status, (SELECT COUNT(*) FROM contents c WHERE c.site_id = s.id AND c.review_status = 'pending' AND c.deleted_at IS NULL AND (c.review_by IS NULL OR c.review_by <> ?)) AS pending FROM sites s WHERE s.sandbox_id = ? ORDER BY s.is_main DESC, s.id", [$u['id'], $ctx->sbx()]) : [];
         $s = $ctx->site;
         return [
             'id' => $u['id'], 'account' => $u['account'], 'name' => $u['name'], 'email' => $u['email'], 'role' => $u['role'], 'roleLabel' => Shared::c('roleLabel')[$u['role']],
             'mustChange' => $u['mustChange'], 'perms' => array_keys($ctx->perms),
             'site' => ['id' => $s['id'], 'code' => $s['code'], 'name' => $s['name'], 'isMain' => $s['isMain'], 'homePageId' => $s['settings']['web']['homePageId'] ?? null, 'theme' => $s['settings']['theme']],
             'homeSiteId' => $u['homeSiteId'],
-            'sites' => array_map(fn ($x) => ['id' => (int) $x['id'], 'code' => $x['code'], 'name' => $x['name'], 'isMain' => (bool) $x['is_main'], 'status' => $x['status']], $sites),
+            'sites' => array_map(fn ($x) => ['id' => (int) $x['id'], 'code' => $x['code'], 'name' => $x['name'], 'isMain' => (bool) $x['is_main'], 'status' => $x['status'], 'pending' => (int) $x['pending']], $sites),
             'idleMinutes' => (int) ($home['settings']['users']['login']['idleLogoutMinutes'] ?? 30),
             'pendingReviews' => $ctx->has('post.review') ? (int) Db::val("SELECT COUNT(*) FROM contents WHERE site_id = ? AND review_status = 'pending' AND deleted_at IS NULL AND (review_by IS NULL OR review_by <> ?)", [$s['id'], $u['id']]) : 0,
         ];

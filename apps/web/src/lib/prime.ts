@@ -36,6 +36,14 @@ export function prime(path = location.pathname) {
   start(u.site, u.base)
   if (u.body) start(u.body, u.base)
 }
+let opened = false
+/** 第一次進站：示範環境剛建好，站台與頁面內容一起要（之後換頁照原本的方式讀取） */
+export function primeOnce(path: string) {
+  if (opened) return
+  opened = true
+  prime(path)
+}
+
 /** 以前來過（已經有示範環境）：一打開就可以先要資料 */
 export const returning = () => /(?:^|;\s*)zz_csrf=/.test(document.cookie)
 

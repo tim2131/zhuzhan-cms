@@ -20,6 +20,8 @@ final class Ctx
     /** @var Cookie[] */
     public array $cookies = [];
     public bool $sandboxCreated = false;
+    /** 分頁指定的站台不存在或進不去（見 Auth::load） */
+    public bool $siteGone = false;
 
     public static function get(): self { return app(self::class); }
 

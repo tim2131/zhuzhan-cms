@@ -311,6 +311,14 @@ describe('使用者與多站台', () => {
     expect((await send(c, 'post', '/api/auth/switch-site', { siteId: s.body.id })).status).toBe(200)
     expect((await c.agent.get('/api/auth/me')).body.site.code).toBe('demo-hs')
     expect((await c.agent.get('/api/panel/sites')).status).toBe(403)
+    // 每個分頁各自管自己的站台：帶 X-Site 就以它為準，不影響其他分頁
+    expect((await c.agent.get('/api/auth/me').set('x-site', 'hall')).body.site.code).toBe('hall')
+    expect((await c.agent.get('/api/auth/me')).body.site.code).toBe('demo-hs')
+    expect((await c.agent.get('/api/panel/sites').set('x-site', 'main')).status).toBe(200)
+    // 指定的站台不存在：不能默默改到別的站台
+    const gone = await c.agent.get('/api/panel/contents?kind=post').set('x-site', 'not-here')
+    expect(gone.status).toBe(409)
+    expect(gone.body.error.code).toBe('SITE_GONE')
     const main = (await c.agent.get('/api/auth/me')).body.sites.find((x: { isMain: boolean }) => x.isMain)
     await send(c, 'post', '/api/auth/switch-site', { siteId: main.id })
     expect((await send(c, 'post', '/api/panel/sites/delete', { ids: [s.body.id], password: DEMO_PASSWORD })).status).toBe(200)

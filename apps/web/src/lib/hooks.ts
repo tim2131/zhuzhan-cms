@@ -44,12 +44,15 @@ export function useErrors() {
   return { errors, setErrors, take, clear: () => setErrors({}) }
 }
 
-/** 離開頁面前提醒還沒儲存 */
+/** 離開頁面前提醒還沒儲存；切換站台前也用 hasUnsaved() 先問一次 */
+let unsaved = 0
+export const hasUnsaved = () => unsaved > 0
 export function useUnsavedGuard(dirty: boolean) {
   useEffect(() => {
     if (!dirty) return
+    unsaved++
     const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
     window.addEventListener('beforeunload', h)
-    return () => window.removeEventListener('beforeunload', h)
+    return () => { unsaved--; window.removeEventListener('beforeunload', h) }
   }, [dirty])
 }

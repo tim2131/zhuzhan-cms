@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type Dra
 import type { Component, Editor as GE, ProjectData } from 'grapesjs'
 import { Check, ChevronsRight, FileText, Image as ImageIcon, Paperclip, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react'
 import { api, ApiError, getCsrf } from '../../lib/api'
+import { siteHeader } from '../../lib/site'
 import type { AiAction, AiCatalog, AiReply, AiUsage } from '../../lib/types'
 import { uploadFile } from '../shared/MediaPicker'
 import { exportBody } from './gjs'
@@ -94,7 +95,7 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
     let stop = false
     const poll = async () => {
       try {
-        const r = await fetch(`/api/panel/ai/jobs/${busy.job}`, { credentials: 'include', headers: { 'x-panel-path': location.pathname } })
+        const r = await fetch(`/api/panel/ai/jobs/${busy.job}`, { credentials: 'include', headers: { ...siteHeader(), 'x-panel-path': location.pathname } })
         if (r.ok && !stop) setProg(await r.json())
       } catch { /* 查不到進度不影響產生本身 */ }
     }
@@ -166,7 +167,7 @@ export default function AiPanel({ ed, catalog, kind, part, savedAt, canUpload, d
         attachments: sentAtts.map((a) => (a.type === 'media' ? { type: 'media', mediaId: a.mediaId } : { type: 'text', name: a.name, text: a.text })), history,
       }
       // 不經過「伺服器喚醒」的自動重試：AI 本來就要等一陣子，也不能重送（會重複扣次數）
-      const r = await fetch('/api/panel/ai/assist', { method: 'POST', credentials: 'include', signal: ctrl.signal, headers: { 'content-type': 'application/json', 'x-csrf-token': getCsrf(), 'x-panel-path': location.pathname }, body: JSON.stringify(body) })
+      const r = await fetch('/api/panel/ai/assist', { method: 'POST', credentials: 'include', signal: ctrl.signal, headers: { ...siteHeader(), 'content-type': 'application/json', 'x-csrf-token': getCsrf(), 'x-panel-path': location.pathname }, body: JSON.stringify(body) })
       const text = await r.text()
       let data: unknown = null
       try { data = text ? JSON.parse(text) : null } catch { data = null }

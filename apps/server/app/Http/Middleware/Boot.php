@@ -23,7 +23,8 @@ class Boot
             if (time() - $sbx['lastSeen'] > 60) Sandbox::touch($sbx['id']);
         }
         $token = $request->cookies->get(Cookies::SESSION);
-        Auth::load(is_string($token) ? $token : null);
+        $want = $request->headers->get('x-site');
+        Auth::load(is_string($token) ? $token : null, is_string($want) && preg_match('/^[a-z0-9-]{1,40}$/', $want) ? $want : null);
         if (!in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)) self::csrf($request);
         return $next($request);
     }
