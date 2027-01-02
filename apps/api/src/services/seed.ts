@@ -254,6 +254,7 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
     const r = await exec(conn, `INSERT INTO contents (sandbox_id, site_id, kind, title, slug, visibility, author_id, body, excerpt, category_id, featured_media_id, views, published_at, created_at, updated_at) VALUES (?, ?, 'post', ?, '', 'publish', ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [
       sbx, main, title, i % 3 === 0 ? EDITOR : i % 3 === 1 ? WRITER : SUPER, body(html), excerpt, await termId(main, 'post_category', cat), mediaId[`news-${img}.jpg`], 80 + Math.round(rand(i, 3) * 900), past(ago, 9 + (i % 7)), past(ago + 1), past(ago, 10 + (i % 6))])
     for (const t of tags) await exec(conn, 'INSERT INTO content_tags (content_id, term_id) VALUES (?, ?)', [r.insertId, await termId(main, 'post_tag', t)])
+    if (title.startsWith('「線的日常」')) await exec(conn, "UPDATE feed_items SET link_type = 'post', ref_id = ? WHERE feed_id = ? AND sort = 2", [r.insertId, bannerRes.insertId]) // 輪播第二張點了要看得到這篇
   }
   // 限期公告（已過期）、待審核、退回、草稿、外部連結、回收桶
   const extra: [string, string, string, number, Record<string, unknown>][] = [
@@ -449,12 +450,14 @@ export async function seedSandbox(conn: PoolConnection, sbx: string) {
       [cat, 'Long weekend opening hours', 'Open until 20:00 over the long weekend, and on Monday as usual.', 'banner-2.jpg', 9],
       [cat, 'English tours now every day', 'Our volunteer guides now lead an English tour at 11:00 every day.', 'about.jpg', 18],
     ]
+    let everyday = 0
     for (const [i, [c, t, e, img, ago]] of posts.entries()) {
-      await exec(conn, `INSERT INTO contents (sandbox_id, site_id, kind, title, visibility, author_id, body, excerpt, category_id, featured_media_id, published_at, created_at) VALUES (?, ?, 'post', ?, 'publish', ?, ?, ?, ?, ?, ?, ?)`, [sbx, sid, t, admin, body(B.section(B.text(`<p>${e}</p><p>For more information, call +886 7 000 1987 or write to hello@harbor-museum.example.</p>`) + B.figure(`/seed/${img}`, ''))), e, c, M[img], past(ago, 10 + i), past(ago)])
+      const r = await exec(conn, `INSERT INTO contents (sandbox_id, site_id, kind, title, visibility, author_id, body, excerpt, category_id, featured_media_id, published_at, created_at) VALUES (?, ?, 'post', ?, 'publish', ?, ?, ?, ?, ?, ?, ?)`, [sbx, sid, t, admin, body(B.section(B.text(`<p>${e}</p><p>For more information, call +886 7 000 1987 or write to hello@harbor-museum.example.</p>`) + B.figure(`/seed/${img}`, ''))), e, c, M[img], past(ago, 10 + i), past(ago)])
+      if (t.startsWith('Everyday Lines')) everyday = r.insertId
     }
     await exec(conn, 'INSERT INTO feed_items (feed_id, sort, media_id, pre_text, alt, link_type, ref_id, url, start_at, end_at) VALUES ?', [[
       [banner, 1, M['banner-1.jpg'], 'Sea and Light — now on show', 'A vermilion sun setting over a blue sea with rippling lines', 'url', null, u('news?category=exhibitions'), null, null],
-      [banner, 2, M['banner-2.jpg'], 'Everyday Lines — extended', 'Fine black lines and a vermilion circle on an off-white ground', 'page', visit, null, null, null],
+      [banner, 2, M['banner-2.jpg'], 'Everyday Lines — extended', 'Fine black lines and a vermilion circle on an off-white ground', 'post', everyday, null, null, null],
     ]])
     await exec(conn, 'INSERT INTO nav_items (navbar_id, sort, title, type, ref_id, url) VALUES ?', [[
       [nav, 1, 'Home', 'page', home, null], [nav, 2, 'Exhibitions', 'category', exh, null], [nav, 3, 'Visit', 'page', visit, null], [nav, 4, 'About', 'page', about, null], [nav, 5, 'News', 'url', null, u('news')], [nav, 6, '中文', 'url', null, '/'],

@@ -112,7 +112,8 @@ function UserDialog({ id, onClose, onCreated, onDone }: { id: number | 'new'; on
   const [f, setF] = useState({ account: '', name: '', email: '', role: 'user' as Role, status: 'active', twofa: true, mustChange: false, expiresAt: '' })
   const { errors, setErrors, take } = useErrors()
   useEffect(() => { if (data) setF({ account: data.account, name: data.name, email: data.email, role: data.role, status: data.status, twofa: data.twofa, mustChange: data.mustChange, expiresAt: data.expiresAt ?? '' }) }, [data])
-  const roles: Role[] = (['super', 'admin', 'user'] as Role[]).filter((r) => me!.role === 'rescue' || me!.role === 'super' || r !== 'super')
+  const locked = !!data && !data.editable // 比自己高的角色、救援帳號：只能看
+  const roles: Role[] = locked ? [f.role] : (['super', 'admin', 'user'] as Role[]).filter((r) => me!.role === 'rescue' || me!.role === 'super' || r !== 'super')
   const go = async () => {
     const e: Record<string, string> = {}
     if (isNew && !/^[A-Za-z0-9._-]{3,40}$/.test(f.account)) e.account = '帳號 3～40 個字，只能用英數字、點、底線、連字號'
@@ -128,8 +129,9 @@ function UserDialog({ id, onClose, onCreated, onDone }: { id: number | 'new'; on
   const self = !isNew && data?.id === me!.id
   return (
     <Modal onClose={onClose} labelledBy="ud-t">
-      <DialogHead id="ud-t" title={isNew ? '新增帳號' : `編輯「${data?.name ?? ''}」`} desc={isNew ? '建立後系統會產生 16 碼初始密碼，只顯示一次。' : undefined} onClose={onClose} />
-      <form className="dialog-b stack" onSubmit={(e) => { e.preventDefault(); void go() }} noValidate>
+      <DialogHead id="ud-t" title={isNew ? '新增帳號' : `${locked ? '' : '編輯'}「${data?.name ?? ''}」`} desc={isNew ? '建立後系統會產生 16 碼初始密碼，只顯示一次。' : locked ? (data.role === 'rescue' ? '救援帳號只能由它自己修改，這裡只能看。' : '只有最高管理者能修改這個帳號，這裡只能看。') : undefined} onClose={onClose} />
+      <form className="dialog-b" onSubmit={(e) => { e.preventDefault(); void go() }} noValidate>
+        <fieldset className="stack" disabled={locked}>
         <FormErrors errors={Object.keys(errors).length > 1 ? errors : {}} />
         <div className="grid-2">
           <Field label="帳號" required htmlFor="ud-a" error={errors.account} help={isNew ? undefined : '帳號建立後不能修改'}><input id="ud-a" className="input mono" value={f.account} disabled={!isNew} onChange={(e) => setF({ ...f, account: e.target.value })} autoComplete="off" {...invalid(errors, 'account')} /></Field>
@@ -146,8 +148,9 @@ function UserDialog({ id, onClose, onCreated, onDone }: { id: number | 'new'; on
         <Switch checked={f.twofa} onChange={(v) => setF({ ...f, twofa: v })} label="這個帳號要兩步驟驗證（站台也要開啟才會生效）" />
         {!isNew && <Switch checked={f.mustChange} onChange={(v) => setF({ ...f, mustChange: v })} label="下次登入時強制改密碼" />}
         <button type="submit" hidden />
+        </fieldset>
       </form>
-      <div className="dialog-f"><Button onClick={onClose}>取消</Button><Button variant="primary" onClick={go}>{isNew ? '建立帳號' : '儲存'}</Button></div>
+      <div className="dialog-f">{locked ? <Button onClick={onClose}>關閉</Button> : <><Button onClick={onClose}>取消</Button><Button variant="primary" onClick={go}>{isNew ? '建立帳號' : '儲存'}</Button></>}</div>
     </Modal>
   )
 }

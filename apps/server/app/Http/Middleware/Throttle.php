@@ -11,11 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * 依 IP 限制請求次數（IPv6 以 /56 網段計算，避免換位址繞過）。
- * api：每分鐘 300 次；login：每 15 分鐘 20 次（帳號另有連續失敗鎖定）；sandbox：每小時建立 30 個示範環境；ai：每小時 30 次
+ * read（只是看）：每分鐘 1200 次，同一間公司、學校共用一個 IP 也夠用；api（會改資料）：每分鐘 300 次；login：每 15 分鐘 20 次（帳號另有連續失敗鎖定）；sandbox：每小時建立 30 個示範環境；ai：每小時 30 次
  */
 class Throttle
 {
     private const RULES = [
+        'read' => [1200, 60, '現在瀏覽的人比較多，請等幾秒再試'],
         'api' => [300, 60, '請求太頻繁，請稍後再試'],
         'login' => [20, 900, '登入嘗試次數過多，請 15 分鐘後再試'],
         'sandbox' => [30, 3600, '建立示範環境太頻繁，請稍後再試'],
@@ -38,7 +39,9 @@ class Throttle
     public function handle(Request $request, Closure $next, string $name = 'api'): Response
     {
         if (app()->environment('testing')) return $next($request);
+        if ($name === 'api' && $request->isMethodSafe()) $name = 'read';
         [$limit, $window, $msg] = self::RULES[$name];
+        if ($name === 'read' && !app()->isProduction()) $limit = 6000; // 本機自動測試一次看很多頁
         if ($name === 'sandbox') {
             // 已經有示範環境的訪客不算；非正式環境放寬，方便測試
             if (Ctx::get()->sandbox) return $next($request);

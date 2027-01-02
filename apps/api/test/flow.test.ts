@@ -289,6 +289,21 @@ describe('使用者與多站台', () => {
     const list = (await c.agent.get('/api/panel/users')).body.items
     expect(list[0].email).toMatch(/\*\*\*/)
   })
+  it('比自己高的帳號、救援帳號只能看；救援帳號可以改自己', async () => {
+    const edit = (u: Record<string, unknown>) => ({ name: u.name, email: u.email, role: u.role, status: u.status, twofa: u.twofa, mustChange: u.mustChange, expiresAt: u.expiresAt })
+    const c = await visitor()
+    await login(c, 'editor')
+    const items = (await c.agent.get('/api/panel/users?per=50')).body.items as { id: number; role: string }[]
+    for (const role of ['rescue', 'super']) {
+      const u = (await c.agent.get(`/api/panel/users/${items.find((x) => x.role === role)!.id}`)).body
+      expect(u.editable).toBe(false)
+      expect((await send(c, 'put', `/api/panel/users/${u.id}`, edit(u))).status).toBe(403)
+    }
+    await login(c, 'rescue')
+    const me = (await c.agent.get(`/api/panel/users/${items.find((x) => x.role === 'rescue')!.id}`)).body
+    expect(me.editable).toBe(true)
+    expect((await send(c, 'put', `/api/panel/users/${me.id}`, edit(me))).body.message).toBe('已儲存')
+  })
   it('刪除有內容的使用者要選接收者，內容一併轉移', async () => {
     const c = await visitor()
     await login(c, 'editor')

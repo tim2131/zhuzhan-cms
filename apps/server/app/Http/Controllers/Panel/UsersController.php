@@ -37,9 +37,15 @@ class UsersController extends Controller
     /** 不能管理比自己高（或救援帳號）的帳號 */
     private function guardTarget(array $u): void
     {
-        $me = $this->ctx->user;
-        if ($u['role'] === 'rescue' && $me['role'] !== 'rescue') throw ApiError::forbidden('救援帳號只能由救援帳號自己修改');
-        if (self::rank($u['role']) > self::rank($me['role'])) throw ApiError::forbidden('你不能修改「' . self::label($u['role']) . '」的帳號');
+        if ($this->manageable($u)) return;
+        if ($u['role'] === 'rescue') throw ApiError::forbidden('救援帳號只能由救援帳號自己修改');
+        throw ApiError::forbidden('你不能修改「' . self::label($u['role']) . '」的帳號');
+    }
+
+    private function manageable(array $u): bool
+    {
+        $me = $this->ctx->user['role'];
+        return $u['role'] === 'rescue' ? $me === 'rescue' : self::rank($u['role']) <= self::rank($me);
     }
 
     private function guardRole(string $role): void
@@ -82,7 +88,7 @@ class UsersController extends Controller
             'templates' => (int) Db::val('SELECT COUNT(*) FROM templates WHERE author_id = ?', [$u['id']]),
             'blocks' => (int) Db::val("SELECT COUNT(*) FROM blocks WHERE owner_id = ? AND scope = 'mine'", [$u['id']]),
         ];
-        return self::item($u, true) + ['counts' => $counts, 'editable' => $u['role'] !== 'rescue' || $this->ctx->user['role'] === 'rescue'];
+        return self::item($u, true) + ['counts' => $counts, 'editable' => $this->manageable($u)];
     }
 
     private function dupCheck(string $account, string $email, int $self = 0): void
@@ -95,14 +101,14 @@ class UsersController extends Controller
     }
 
     /** 新增／編輯共用欄位 */
-    private function parse(bool $create): array
+    private function parse(bool $create, bool $rescue = false): array
     {
         $v = V::of($this->in());
         $o = [];
         if ($create) $o['account'] = $v->account('account');
         $o['name'] = $v->name('name');
         $o['email'] = $v->email('email');
-        $o['role'] = $v->enum('role', ['super', 'admin', 'user'], true, '角色不正確');
+        $o['role'] = $rescue ? 'rescue' : $v->enum('role', ['super', 'admin', 'user'], true, '角色不正確'); // 救援帳號的角色固定
         $o['twofa'] = $v->bool('twofa', true);
         $o['expiresAt'] = $v->date('expiresAt');
         if (!$create) {
@@ -129,13 +135,13 @@ class UsersController extends Controller
 
     public function update(string $id)
     {
-        $v = $this->parse(false);
         $u = $this->load($this->id($id));
         $this->guardTarget($u);
+        $v = $this->parse(false, $u['role'] === 'rescue');
         if ($u['role'] !== 'rescue') $this->guardRole($v['role']);
         if ((int) $u['id'] === $this->ctx->uid() && ($v['status'] !== 'active' || $v['role'] !== $u['role'])) throw ApiError::bad('不能停用自己或修改自己的角色，請請其他管理者處理');
         $this->dupCheck($u['account'], $v['email'], (int) $u['id']);
-        $role = $u['role'] === 'rescue' ? 'rescue' : $v['role'];
+        $role = $v['role'];
         // 角色或狀態變了：強制重新登入
         $relogin = $role !== $u['role'] || $v['status'] !== $u['status'];
         Db::exec('UPDATE users SET name = ?, email = ?, role = ?, status = ?, twofa = ?, must_change_password = ?, expires_at = ?' . ($relogin ? ', token_version = token_version + 1' : '') . ' WHERE id = ?', [

@@ -27,10 +27,11 @@ const item = (u: Row, full = false) => ({
 })
 
 /** 不能管理比自己高（或同級的救援帳號）的帳號 */
+const manageable = (me: Role, role: Role) => (role === 'rescue' ? me === 'rescue' : ROLE_RANK[role] <= ROLE_RANK[me])
 function guardTarget(req: Request, u: Row) {
-  const me = req.user!
-  if (u.role === 'rescue' && me.role !== 'rescue') throw forbidden('救援帳號只能由救援帳號自己修改')
-  if (ROLE_RANK[u.role as Role] > ROLE_RANK[me.role]) throw forbidden(`你不能修改「${ROLE_LABEL[u.role as Role]}」的帳號`)
+  if (manageable(req.user!.role, u.role as Role)) return
+  if (u.role === 'rescue') throw forbidden('救援帳號只能由救援帳號自己修改')
+  throw forbidden(`你不能修改「${ROLE_LABEL[u.role as Role]}」的帳號`)
 }
 function guardRole(req: Request, role: Role) {
   if (!ASSIGNABLE.includes(role)) throw badRequest('角色不正確')
@@ -64,7 +65,7 @@ usersRouter.get('/users/:id', need('user.view'), async (req, res) => {
     templates: Number((await q(pool, 'SELECT COUNT(*) AS n FROM templates WHERE author_id = ?', [u.id]))[0].n),
     blocks: Number((await q(pool, "SELECT COUNT(*) AS n FROM blocks WHERE owner_id = ? AND scope = 'mine'", [u.id]))[0].n),
   }
-  res.json({ ...item(u, true), counts, editable: u.role !== 'rescue' || req.user!.role === 'rescue' })
+  res.json({ ...item(u, true), counts, editable: manageable(req.user!.role, u.role as Role) })
 })
 
 const createSchema = z.object({
@@ -92,11 +93,12 @@ usersRouter.post('/users', need('user.manage'), async (req, res) => {
 
 const updateSchema = createSchema.omit({ account: true }).extend({ status: z.enum(['active', 'disabled']), mustChange: z.boolean() })
 usersRouter.put('/users/:id', need('user.manage'), async (req, res) => {
-  const v = body(req, updateSchema)
   const u = await loadUser(req, Number(req.params.id))
   guardTarget(req, u)
+  // 救援帳號的角色固定，不看送來的值
+  const v = body({ ...req, body: u.role === 'rescue' ? { ...req.body, role: 'super' } : req.body } as Request, updateSchema)
   if (u.role !== 'rescue') guardRole(req, v.role)
-  if (u.id === req.user!.id && (v.status !== 'active' || v.role !== u.role)) throw badRequest('不能停用自己或修改自己的角色，請請其他管理者處理')
+  if (u.id === req.user!.id && (v.status !== 'active' || (u.role !== 'rescue' && v.role !== u.role))) throw badRequest('不能停用自己或修改自己的角色，請請其他管理者處理')
   await dupCheck(req.site!.id, u.account as string, v.email, u.id as number)
   const role = u.role === 'rescue' ? 'rescue' : v.role
   // 角色或狀態變了：強制重新登入

@@ -47,7 +47,7 @@ function useSite(code: string) {
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
-    if (!siteCache.has(code)) siteCache.set(code, load(`/api/pub/${code}/site`).then(async (r) => (r.ok ? r.json() : { error: r.status === 503 ? '這個網站暫停服務中' : '找不到這個網站' })).catch(() => ({ error: '網路連線中斷，請稍後再試' })))
+    if (!siteCache.has(code)) siteCache.set(code, load(`/api/pub/${code}/site`).then(async (r) => (r.ok ? r.json() : { error: r.status === 503 ? '這個網站暫停服務中' : r.status === 429 ? '現在瀏覽的人比較多，請等幾秒再重新整理' : '找不到這個網站' })).catch(() => ({ error: '網路連線中斷，請稍後再試' })))
     void siteCache.get(code)!.then((d) => { if (!alive) return; if ('error' in d) { setErr(d.error); siteCache.delete(code) } else setSite(d) })
     return () => { alive = false }
   }, [code])

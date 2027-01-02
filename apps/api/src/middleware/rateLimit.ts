@@ -8,13 +8,14 @@ const skip = () => config.isTest
 /** 依訪客真實 IP 計數（IPv6 以 /56 網段計算，避免換位址繞過） */
 const keyGenerator = (req: Request) => ipKeyGenerator(clientIp(req))
 
-/** 全部 API：每個 IP 每分鐘 300 次 */
+/** 全部 API：每個 IP 每分鐘，只是看 1200 次（同一間公司、學校共用一個 IP 也夠用），會改資料 300 次 */
+const reading = (req: Request) => req.method === 'GET' || req.method === 'HEAD'
 export const apiLimiter = rateLimit({
   windowMs: 60e3,
-  limit: 300,
+  limit: (req) => (reading(req) ? 1200 : 300),
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  keyGenerator,
+  keyGenerator: (req) => (reading(req) ? 'read:' : 'write:') + keyGenerator(req),
   message: message('請求太頻繁，請稍後再試'),
   skip,
 })
