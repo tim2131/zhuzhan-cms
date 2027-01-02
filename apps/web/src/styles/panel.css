@@ -555,7 +555,12 @@ tr:hover .row-actions, .row-actions:focus-within { opacity: 1; }
   .toolbar .search { width: 100%; }
 }
 /* 手機：頁籤縮小間距，五個頁籤放得下，不會被切掉一半 */
-@media (max-width: 600px) { .tabs { gap: 0; } .tab { padding: 0 8px; font-size: 13.5px; gap: 4px; } }
+@media (max-width: 600px) {
+  .tabs { gap: 0; } .tab { padding: 0 8px; font-size: 13.5px; gap: 4px; }
+  /* 六個以上的頁籤：排成四欄，不用左右滑就看得到全部 */
+  .tabs:has(> .tab:nth-of-type(6)) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+  .tabs:has(> .tab:nth-of-type(6)) .tab { justify-content: center; padding: 0 2px; }
+}
 /* 手機：導覽列項目的操作按鈕換到第二行，名稱有完整的寬度 */
 @media (max-width: 600px) {
   .tree .tree { padding-left: 14px; }
